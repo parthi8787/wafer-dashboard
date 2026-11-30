@@ -173,14 +173,27 @@ function topBinName(units: ClassUnitRow[]) {
   return best
 }
 
+export type HwDimension =
+  | 'tiuid'
+  | 'testerId'
+  | 'testSite'
+  | 'handlerId'
+  | 'chamber'
+  | 'proberId'
+
+function hwKey(u: ClassUnitRow, dimension: HwDimension): string {
+  if (dimension === 'testSite') return String(u.testSite)
+  return String(u[dimension])
+}
+
 export function hardwareAnalysis(
   units: ClassUnitRow[],
-  dimension: 'testerId' | 'testSite' | 'handlerId' | 'chamber' | 'proberId',
+  dimension: HwDimension = 'tiuid',
 ): HardwareStat[] {
   const groups = new Map<string, ClassUnitRow[]>()
   for (const u of units) {
-    const key =
-      dimension === 'testSite' ? String(u.testSite) : String(u[dimension])
+    const key = hwKey(u, dimension)
+    if (!key || key === '—') continue
     const list = groups.get(key) || []
     list.push(u)
     groups.set(key, list)
@@ -225,7 +238,7 @@ export type HwBinCommonality = {
 /** HW × fail-bin rates: which hardware keys share the same bin signatures. */
 export function hwBinCommonality(
   units: ClassUnitRow[],
-  dimension: 'testerId' | 'testSite' | 'handlerId' | 'chamber' | 'proberId',
+  dimension: HwDimension = 'tiuid',
   topN = 8,
 ): HwBinCommonality {
   const failUnits = units.filter((u) => u.classBin !== 1)
@@ -243,8 +256,8 @@ export function hwBinCommonality(
 
   const groups = new Map<string, ClassUnitRow[]>()
   for (const u of units) {
-    const key =
-      dimension === 'testSite' ? String(u.testSite) : String(u[dimension])
+    const key = hwKey(u, dimension)
+    if (!key || key === '—') continue
     const list = groups.get(key) || []
     list.push(u)
     groups.set(key, list)

@@ -10,20 +10,22 @@ Local example path:
 
 | Column | Description |
 |--------|-------------|
-| `lotid` | Lot id |
+| `lotid` | Lot id (lots ending with `EN` or `CR` are excluded) |
 | `prgnm` | Test program (TP name) |
 | `class_bin` | Class soft bin (pass = `1`) |
 | `class_bin_name` | Bin label |
-| `tester_id` | Class tester |
-| `test_site` | Multi-site number |
-| `handler_id` | Handler |
-| `chamber` | Chamber |
-| `prober_id` | Prober / probe card |
+| `tiuid` | Hardware part id (used for HW ↔ bin commonality) |
 | `tested_at` | ISO timestamp or `YYYY-MM-DD…` |
 
-Aliases accepted: `test_program` / `program` → `prgnm`; `curibin` → `class_bin`; `enddate` / `date` → `tested_at`; `tester` / `handler` / `site`.
+Optional / legacy: `tester_id`, `test_site`, `handler_id`, `chamber`, `prober_id` (still parsed; if `tiuid` is missing, a fallback key is built from them).
+
+Aliases accepted: `test_program` / `program` → `prgnm`; `curibin` → `class_bin`; `enddate` / `date` → `tested_at`; `TIUID` / `hw_part` → `tiuid`.
+
+## Lot exclusion
+
+Any `lotid` ending with **EN** or **CR** (case-insensitive) is omitted from the lot selector and from all KPIs / charts / HW analysis.
 
 ## Sample
 
-- `class-units.csv` — synthetic class units for yield / volume / TP / pareto / HW↔bin demos
-- `class-gdr-dies.csv` — legacy sample (still loads if present; wafer/GDR columns ignored for maps)
+- `class-units.csv` — synthetic class units for yield / volume / TP / pareto / TIUID demos
+- `class-gdr-dies.csv` — legacy sample (still loads if present)

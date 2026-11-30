@@ -6,9 +6,9 @@ import {
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
 import {
+  isCcoldPriorChotFail,
   isPassBin,
   lcodeMatchesTemp,
-  normalizeUnitTemp,
   programMatchesAnyFpFamily,
   type ClassUnitRow,
 } from '@/lib/bin-analysis/types'
@@ -32,20 +32,20 @@ function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const dateFrom = params.get('dateFrom') || ''
   const dateTo = params.get('dateTo') || ''
 
-  return units
-    .map(normalizeUnitTemp)
-    .filter((u) => {
-      if (lotids.size && !lotids.has(u.lotid)) return false
-      if (prgnm && u.prgnm !== prgnm) return false
-      if (tiuid && u.tiuid !== tiuid) return false
-      if (fpFamilies.length && !programMatchesAnyFpFamily(u.prgnm, fpFamilies)) {
-        return false
-      }
-      if (!lcodeMatchesTemp(u.lcode, temps)) return false
-      if (dateFrom && u.endDay < dateFrom) return false
-      if (dateTo && u.endDay > dateTo) return false
-      return true
-    })
+  return units.filter((u) => {
+    // Drop CCOLD rows with bin 7299 (prior CHOT fail — not a cold result)
+    if (isCcoldPriorChotFail(u)) return false
+    if (lotids.size && !lotids.has(u.lotid)) return false
+    if (prgnm && u.prgnm !== prgnm) return false
+    if (tiuid && u.tiuid !== tiuid) return false
+    if (fpFamilies.length && !programMatchesAnyFpFamily(u.prgnm, fpFamilies)) {
+      return false
+    }
+    if (!lcodeMatchesTemp(u.lcode, temps)) return false
+    if (dateFrom && u.endDay < dateFrom) return false
+    if (dateTo && u.endDay > dateTo) return false
+    return true
+  })
 }
 
 export async function GET(req: Request) {

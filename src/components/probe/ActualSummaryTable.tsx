@@ -44,6 +44,12 @@ export function ActualSummaryTable({
   return (
     <div className="actual-wrap">
       <div className="actual-banner">{title}</div>
+      {columns.some((c) => c.kind === 'quarter') ? (
+        <p className="panel-meta" style={{ margin: '6px 0 0' }}>
+          Quarters use Altera fiscal year (FQ1 = Nov–Jan · FQ2 = Feb–Apr · FQ3 = May–Jul ·
+          FQ4 = Aug–Oct)
+        </p>
+      ) : null}
       <div className="actual-scroll">
         <table className="actual-table">
           <thead>

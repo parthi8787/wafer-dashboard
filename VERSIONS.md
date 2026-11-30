@@ -14,10 +14,18 @@ run-v0.0.bat
 ## Run latest (main)
 
 ```bat
-git checkout main
-git pull
 update-and-start.bat
 ```
+
+Or:
+
+```bat
+python update-and-start.py
+```
+
+Both pull `main`, rebuild, then open http://localhost:5173.
+
+**Note:** `run-v0.0.bat` opens the **frozen old** Version 0.0 — not the latest dashboard.
 
 ## Rules for agents / future updates
 

@@ -4,7 +4,7 @@ import {
   monthKeyFromDay,
   weekKeyFromDay,
 } from '@/lib/probe/periods'
-import { PARETO_EXCLUDE_BINS } from '@/lib/probe/lcode'
+import { PARETO_EXCLUDE_BINS, yieldPct } from '@/lib/probe/lcode'
 import type { ProbeDie, ProbeWaferSummary } from '@/lib/probe/types'
 
 export type ProbeFalloutPeriod = {
@@ -112,6 +112,31 @@ export function buildProbeBinFallout(
   }
 
   return { weekly: finalize(byWeek), monthly: finalize(byMonth) }
+}
+
+/**
+ * Overall wafer fail % = 100 − yield %
+ * (SDS: all dies; SDT/SDE: yield denom excludes bin 93).
+ */
+export function waferFailPct(w: ProbeWaferSummary): number {
+  const y = yieldPct(w.lcode, w.passCount, w.dieCount, w.binCounts)
+  return Math.max(0, 100 - y)
+}
+
+/**
+ * Keep wafers whose overall fail % meets the chosen threshold(s)
+ * (100 / 98 / 96 / 95 → failPct >= min selected). Empty = keep all.
+ */
+export function filterWafersByFailPct(
+  wafers: ProbeWaferSummary[],
+  failPctThresholds: number[],
+): ProbeWaferSummary[] {
+  const thresholds = failPctThresholds
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0)
+  if (!thresholds.length) return wafers
+  const minPct = Math.min(...thresholds)
+  return wafers.filter((w) => waferFailPct(w) + 1e-9 >= minPct)
 }
 
 /**

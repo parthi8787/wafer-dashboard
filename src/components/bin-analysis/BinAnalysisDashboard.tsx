@@ -9,7 +9,8 @@ import { ActualSummaryTable } from '@/components/probe/ActualSummaryTable'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import { BinParetoChart, YieldTrendChart } from '@/components/probe/ProbeCharts'
 
-const DEFAULT_PATH = 'data/bin-analysis/class-units.csv'
+const DEFAULT_PATH =
+  'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv'
 
 type PeriodRow = {
   key: string
@@ -25,9 +26,13 @@ type Summary = {
   meta: {
     csvPath: string
     rowCount: number
+    rawRowCount?: number
+    excludedLotCount?: number
+    excludedLotids?: string[]
     fileBytes: number
     loadedAt: string | null
     filteredRows: number
+    tiuidPresent?: number
   }
   filters: {
     lotids: string[]
@@ -174,14 +179,19 @@ export function BinAnalysisDashboard() {
         setConfig(cfg)
         const files = cfg.availableFiles || []
         const prefer =
+          files.find((f) => /pparumjo/i.test(f.label)) ||
           files.find((f) => f.label === 'class-units.csv') ||
-          files.find(
-            (f) =>
-              cfg.csvPath?.endsWith(`/${f.label}`) ||
-              cfg.csvPath?.endsWith(f.value) ||
-              cfg.csvPath?.includes(`/${f.value}`),
-          )
-        setPathInput(prefer?.value || files[0]?.value || DEFAULT_PATH)
+          files[0]
+        setPathInput(prefer?.value || DEFAULT_PATH)
+        if (prefer?.value) {
+          await request('/api/bin-analysis/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ csvPath: prefer.value }),
+          })
+          const cfg2 = await request<Config>('/api/bin-analysis/config')
+          setConfig(cfg2)
+        }
         await loadSummary(EMPTY)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -276,6 +286,9 @@ export function BinAnalysisDashboard() {
           {config?.loaded
             ? `${fmt(config.rowCount)} rows · ${fmt((config.fileBytes || 0) / 1024, 1)} KB`
             : 'Not loaded'}
+          {summary?.meta.excludedLotCount
+            ? ` · excluded ${summary.meta.excludedLotCount} EN/CR lot(s)`
+            : ''}
         </div>
       </section>
 
@@ -504,10 +517,11 @@ export function BinAnalysisDashboard() {
           <code className="mono">C:\Users\…\wafer-dashboard\data\bin-analysis</code>), then
           pick them from the dropdown. Columns:{' '}
           <code className="mono">
-            lotid, prgnm, class_bin, class_bin_name, tiuid, tested_at
+            lotid, enddate, prgnm, curibin, tiuid
           </code>
-          . Pass bin = 1. Lots ending with <code className="mono">EN</code> or{' '}
-          <code className="mono">CR</code> are excluded from the lot list and all analysis.
+          . Pass bin = 1. Hardware = <code className="mono">tiuid</code>. Lots ending{' '}
+          <code className="mono">EN</code>/<code className="mono">CR</code> are removed at
+          load.
         </p>
       </section>
     </div>

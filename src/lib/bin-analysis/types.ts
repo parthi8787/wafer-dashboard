@@ -7,11 +7,8 @@ export interface ClassUnitRow {
   classBinName: string
   /** Hardware part id (CSV column `tiuid`). */
   tiuid: string
-  testerId: string
-  testSite: number
-  handlerId: string
-  chamber: string
-  proberId: string
+  /** Tester / site id from export (`siteid`), optional. */
+  siteId: string
   testedAt: string
   /** YYYY-MM-DD derived from testedAt */
   endDay: string
@@ -30,14 +27,25 @@ export interface BinAnalysisSnapshot {
   loading: boolean
   error: string | null
   loadedAt: string | null
+  /** Rows kept after parse + EN/CR exclusion. */
   rowCount: number
+  /** Raw rows parsed before EN/CR exclusion. */
+  rawRowCount: number
+  /** Lots dropped because lotid ends with EN or CR. */
+  excludedLotCount: number
+  excludedLotids: string[]
   fileBytes: number
   filters: BinAnalysisFiltersMeta
   units: ClassUnitRow[]
 }
 
-/** Production lot picker / analysis exclude engineering (EN) and customer-return (CR) lots. */
+/**
+ * Production lot picker / analysis exclude engineering (EN) and
+ * customer-return (CR) lots. Matches suffix only, case-insensitive
+ * (e.g. P648100CR, LOT123en).
+ */
 export function isExcludedLot(lotid: string): boolean {
   const u = lotid.trim().toUpperCase()
+  if (!u) return false
   return u.endsWith('EN') || u.endsWith('CR')
 }

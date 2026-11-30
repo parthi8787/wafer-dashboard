@@ -85,6 +85,22 @@ export function lcodeMatchesTemp(lcode: string, tempIds: string[]): boolean {
   return wanted.has(String(lcode).trim())
 }
 
+/** CHOT fail hardbin — must not count under CCOLD (lcode 6212). */
+export const CHOT_FAIL_BIN = 7299
+export const LCODE_CHOT = '6261'
+export const LCODE_CCOLD = '6212'
+
+/**
+ * Bin 7299 is a CHOT failure. If it appears on a CCOLD (6212) row,
+ * attribute it to CHOT (6261) so it is removed from CCOLD calculations.
+ */
+export function normalizeUnitTemp(u: ClassUnitRow): ClassUnitRow {
+  if (u.classBin === CHOT_FAIL_BIN && String(u.lcode).trim() === LCODE_CCOLD) {
+    return { ...u, lcode: LCODE_CHOT }
+  }
+  return u
+}
+
 /** Program-family chips: match token inside prgnm (FP88 → X88 / FP88). */
 export const FP_PROGRAM_FAMILIES = [
   'FP88',

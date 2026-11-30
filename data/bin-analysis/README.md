@@ -25,6 +25,16 @@ Pure **class** data. Place export files in this folder and select them in the Bi
 
 UI checkboxes: **CHOT** (`lcode` 6261), **CCOLD** (`lcode` 6212).
 
+**Bin 7299** is a CHOT fail. If it appears on CCOLD (`6212`) rows, it is re-attributed to CHOT (`6261`) and removed from CCOLD calculations.
+
+## Pull code without CSV overwrite
+
+```bat
+pull-main.bat
+```
+
+This runs `git checkout main` + `git pull origin main`, then restores your local `data\**\*.csv` files.
+
 ## Program family filter
 
 UI checkboxes: FP88, FP82, FP84, FP83, FP80, FP87.

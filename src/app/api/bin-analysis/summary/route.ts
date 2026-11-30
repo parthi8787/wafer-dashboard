@@ -8,6 +8,7 @@ import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
 import {
   isPassBin,
   lcodeMatchesTemp,
+  normalizeUnitTemp,
   programMatchesAnyFpFamily,
   type ClassUnitRow,
 } from '@/lib/bin-analysis/types'
@@ -31,18 +32,20 @@ function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const dateFrom = params.get('dateFrom') || ''
   const dateTo = params.get('dateTo') || ''
 
-  return units.filter((u) => {
-    if (lotids.size && !lotids.has(u.lotid)) return false
-    if (prgnm && u.prgnm !== prgnm) return false
-    if (tiuid && u.tiuid !== tiuid) return false
-    if (fpFamilies.length && !programMatchesAnyFpFamily(u.prgnm, fpFamilies)) {
-      return false
-    }
-    if (!lcodeMatchesTemp(u.lcode, temps)) return false
-    if (dateFrom && u.endDay < dateFrom) return false
-    if (dateTo && u.endDay > dateTo) return false
-    return true
-  })
+  return units
+    .map(normalizeUnitTemp)
+    .filter((u) => {
+      if (lotids.size && !lotids.has(u.lotid)) return false
+      if (prgnm && u.prgnm !== prgnm) return false
+      if (tiuid && u.tiuid !== tiuid) return false
+      if (fpFamilies.length && !programMatchesAnyFpFamily(u.prgnm, fpFamilies)) {
+        return false
+      }
+      if (!lcodeMatchesTemp(u.lcode, temps)) return false
+      if (dateFrom && u.endDay < dateFrom) return false
+      if (dateTo && u.endDay > dateTo) return false
+      return true
+    })
 }
 
 export async function GET(req: Request) {

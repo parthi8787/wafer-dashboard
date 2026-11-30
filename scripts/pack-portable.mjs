@@ -94,6 +94,93 @@ if (fs.existsSync(probeDir)) {
 }
 
 write(
+  path.join(out, 'ENSURE-NODE.bat'),
+  `@echo off
+setlocal EnableExtensions
+cd /d "%~dp0"
+
+REM Prefer system Node if present
+where node >nul 2>&1
+if not errorlevel 1 (
+  for /f "delims=" %%V in ('node -v 2^>nul') do echo Using system Node %%V
+  exit /b 0
+)
+
+REM Prefer already-downloaded portable Node
+if exist "%~dp0runtime\\node\\node.exe" (
+  echo Using portable Node:
+  "%~dp0runtime\\node\\node.exe" -v
+  exit /b 0
+)
+
+echo.
+echo Node.js not found. Downloading Node.js LTS ^(portable^) from nodejs.org ...
+echo ^(one-time; needs internet^)
+echo.
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0download-node-lts.ps1"
+if errorlevel 1 (
+  echo.
+  echo Failed to download Node.js LTS.
+  echo Install manually from https://nodejs.org then re-run START-DASHBOARD.bat
+  exit /b 1
+)
+
+if not exist "%~dp0runtime\\node\\node.exe" (
+  echo Portable Node.exe missing after download.
+  exit /b 1
+)
+
+echo Portable Node ready:
+"%~dp0runtime\\node\\node.exe" -v
+exit /b 0
+`,
+)
+
+write(
+  path.join(out, 'download-node-lts.ps1'),
+  `# Downloads portable Node.js LTS (win-x64 zip) into .\\runtime\\node
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Runtime = Join-Path $Root 'runtime'
+$NodeDir = Join-Path $Runtime 'node'
+$ZipPath = Join-Path $Runtime 'node-lts-win-x64.zip'
+$Extract = Join-Path $Runtime '_extract'
+
+New-Item -ItemType Directory -Force -Path $Runtime | Out-Null
+if (Test-Path $Extract) { Remove-Item -Recurse -Force $Extract }
+
+Write-Host 'Fetching latest LTS version from https://nodejs.org/dist/index.json ...'
+$index = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -UseBasicParsing
+$lts = $index | Where-Object { $_.lts -ne $false } | Select-Object -First 1
+if (-not $lts) { throw 'Could not find an LTS release on nodejs.org' }
+
+$ver = $lts.version   # e.g. v22.14.0
+$folder = "node-$ver-win-x64"
+$url = "https://nodejs.org/dist/$ver/$folder.zip"
+Write-Host "Downloading $url"
+Invoke-WebRequest -Uri $url -OutFile $ZipPath -UseBasicParsing
+
+Write-Host 'Extracting...'
+Expand-Archive -Path $ZipPath -DestinationPath $Extract -Force
+
+$src = Join-Path $Extract $folder
+if (-not (Test-Path (Join-Path $src 'node.exe'))) {
+  throw "node.exe not found in extracted folder $src"
+}
+
+if (Test-Path $NodeDir) { Remove-Item -Recurse -Force $NodeDir }
+Move-Item -Path $src -Destination $NodeDir
+
+Remove-Item -Force $ZipPath -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $Extract -ErrorAction SilentlyContinue
+
+Write-Host "Installed portable Node to $NodeDir"
+& (Join-Path $NodeDir 'node.exe') -v
+`,
+)
+
+write(
   path.join(out, 'START-DASHBOARD.bat'),
   `@echo off
 setlocal EnableExtensions
@@ -103,17 +190,21 @@ echo.
 echo === Wafer Dashboard (portable) ===
 echo.
 
-where node >nul 2>&1
+call "%~dp0ENSURE-NODE.bat"
 if errorlevel 1 (
-  echo Node.js is not installed or not on PATH.
-  echo Install Node.js LTS from https://nodejs.org then re-run this file.
-  echo.
   pause
   exit /b 1
 )
 
+REM Resolve node.exe: system PATH, else portable runtime
+set "NODE_EXE=node"
+if exist "%~dp0runtime\\node\\node.exe" (
+  where node >nul 2>&1
+  if errorlevel 1 set "NODE_EXE=%~dp0runtime\\node\\node.exe"
+)
+
 echo Node:
-node -v
+"%NODE_EXE%" -v
 echo.
 
 REM Stop anything already using 5173
@@ -136,7 +227,7 @@ set HOSTNAME=127.0.0.1
 
 start /b cmd /c "timeout /t 4 /nobreak >nul & start http://localhost:5173"
 
-node server.js
+"%NODE_EXE%" server.js
 if errorlevel 1 (
   echo.
   echo Server exited with an error.
@@ -156,14 +247,16 @@ Who this is for
 People who only have CSV files (same format as your exports).
 No Cursor, no Python, no GitHub required.
 
-One-time setup
---------------
-1. Install Node.js LTS (Windows installer):
-   https://nodejs.org
-2. Unzip this folder anywhere (Desktop, USB, shared drive).
+First time
+----------
+1. Unzip this folder anywhere (Desktop, USB, shared drive).
+2. Double-click START-DASHBOARD.bat
+   - If Node.js is missing, it downloads Node.js LTS from nodejs.org
+     into runtime\\node\\ (one-time, needs internet).
+   - No manual install from the website required.
 
-Every time you use it
----------------------
+Every time
+----------
 1. Copy your class CSV into:
      data\\bin-analysis\\
    (columns: lotid, enddate, prgnm, curfbin, lcode, tiuid, ...)
@@ -178,16 +271,17 @@ Put probe CSVs in data\\probe\\ then open the Probe page in the app.
 
 Notes
 -----
-- You need Node.js installed once; you do NOT need to run npm install.
-- Do not delete the .next or node_modules folders inside this package.
+- Do not delete the .next, node_modules, or runtime folders.
 - If port 5173 is busy, close the other dashboard window and try again.
+- Corporate proxy/firewall must allow https://nodejs.org for the first-run download.
 `,
 )
 
 write(
   path.join(out, 'README-SHARE.txt'),
   `Share this whole "wafer-dashboard-portable" folder (or zip it).
-Recipients: install Node.js LTS once, then double-click START-DASHBOARD.bat.
+Recipients: double-click START-DASHBOARD.bat
+(First run auto-downloads Node.js LTS if needed — no Git/Python/Cursor.)
 `,
 )
 
@@ -195,4 +289,4 @@ console.log('')
 console.log('Portable package ready:')
 console.log(' ', out)
 console.log('')
-console.log('Zip that folder and share it. Recipients need Node.js LTS only.')
+console.log('Zip that folder and share it. START-DASHBOARD.bat auto-fetches Node LTS if missing.')

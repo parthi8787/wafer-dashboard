@@ -1,6 +1,7 @@
 # Share the dashboard (no Git / Cursor / Python)
 
-Make a zip that coworkers can run with **only Node.js** and their CSV files.
+Make a zip that coworkers can run with their CSV files.  
+`START-DASHBOARD.bat` auto-downloads Node.js LTS on first run if needed.
 
 ## You (once, on a machine with Node)
 
@@ -18,13 +19,13 @@ Send that zip (USB, email, Teams, shared drive).
 
 ## They (coworkers)
 
-1. Install **Node.js LTS** once: https://nodejs.org  
-2. Unzip the folder  
-3. Drop class CSVs into `data\bin-analysis\`  
-4. Double-click **`START-DASHBOARD.bat`**  
-5. Browser → http://localhost:5173 → pick CSV → **Load**
+1. Unzip the folder  
+2. Drop class CSVs into `data\bin-analysis\`  
+3. Double-click **`START-DASHBOARD.bat`**  
+   - First run downloads **Node.js LTS** from nodejs.org into `runtime\node\` if Node is not already installed  
+4. Browser → http://localhost:5173 → pick CSV → **Load**
 
-No GitHub, no Python, no Cursor, no `npm install` on their PC.
+No GitHub, no Python, no Cursor, no manual Node install, no `npm install` on their PC.
 
 ## CSV format (class)
 

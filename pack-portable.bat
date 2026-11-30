@@ -21,8 +21,8 @@ if errorlevel 1 (
 )
 
 echo.
-echo Recipients: install Node.js LTS from https://nodejs.org
-echo then unzip and double-click START-DASHBOARD.bat
+echo Recipients: unzip and double-click START-DASHBOARD.bat
+echo ^(first run auto-downloads Node.js LTS if needed^)
 echo.
 pause
 goto :eof

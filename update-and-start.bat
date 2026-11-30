@@ -46,8 +46,8 @@ echo Browser will open in a few seconds...
 echo Press Ctrl+C to stop the server.
 echo.
 
-REM Open after short delay; cache-bust query so Chrome does not show a stale tab
-start /b cmd /c "timeout /t 5 /nobreak >nul & start \"\" \"http://localhost:5173/?v=%RANDOM%\""
+REM Simple open — do NOT nest escaped quotes (that causes Windows cannot find '\')
+start /b cmd /c "timeout /t 5 /nobreak >nul & start http://localhost:5173"
 
 call npm start
 goto :eof

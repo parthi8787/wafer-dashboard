@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import {
+  buildBinFallout,
   buildPeriodSummaries,
   hardwareAnalysis,
   hwBinCommonality,
@@ -68,6 +69,19 @@ export async function GET(req: Request) {
 
     const periods = buildPeriodSummaries(filtered)
 
+    const falloutBinsRaw = parseList(
+      url.searchParams.get('falloutBins') || url.searchParams.get('bins'),
+    )
+    let falloutBins = falloutBinsRaw
+      .map((s) => Number(s))
+      .filter((n) => Number.isFinite(n) && !isPassBin(n))
+    if (!falloutBins.length) {
+      falloutBins = (periods.failBinCatalog || periods.binsFailOverall || [])
+        .slice(0, 5)
+        .map((b) => b.bin)
+    }
+    const fallout = buildBinFallout(filtered, falloutBins)
+
     return NextResponse.json({
       meta: {
         csvPath: snap.csvPath,
@@ -82,6 +96,7 @@ export async function GET(req: Request) {
         binField: 'curfbin',
         passBins: [1],
         passRule: 'curfbin 1 or 1xx (100–199)',
+        falloutBins,
       },
       filters: snap.filters,
       kpis: {
@@ -99,6 +114,9 @@ export async function GET(req: Request) {
       binParetoMonthly: periods.binParetoMonthly,
       binsOverall: periods.binsOverall,
       binsFailOverall: periods.binsFailOverall,
+      failBinCatalog: periods.failBinCatalog,
+      falloutWeekly: fallout.weekly,
+      falloutMonthly: fallout.monthly,
       hardware: {
         tiuid: hardwareAnalysis(filtered, 'tiuid'),
       },

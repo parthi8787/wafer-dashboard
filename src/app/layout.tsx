@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Wafer Dashboard — Bin Analysis & Probe Actuals',
+  title: 'Wafer Dashboard — Class Yield · Sort Yield · Bin Analysis',
   description:
     'SDS/SDT/SDE probe Actuals plus Class/GDR wafer-map commonality and hardware analysis',
 }

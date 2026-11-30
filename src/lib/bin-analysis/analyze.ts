@@ -155,6 +155,89 @@ export function buildPeriodSummaries(units: ClassUnitRow[]) {
     binsOverall: topBins(Object.fromEntries(binTotals.entries()), 10),
     /** Fail bins only (1xx removed) */
     binsFailOverall: topBins(failOnlyTotals, 10),
+    /** Full fail-bin catalog for Bin Analysis dropdown */
+    failBinCatalog: topBins(failOnlyTotals, 80),
+  }
+}
+
+export type FalloutPeriod = {
+  key: string
+  label: string
+  volume: number
+  /** count per selected bin id */
+  bins: Record<string, number>
+  /** fallout % of period volume per selected bin */
+  rates: Record<string, number>
+}
+
+/** Weekly / monthly fallout for explicitly selected fail bins. */
+export function buildBinFallout(
+  units: ClassUnitRow[],
+  selectedBins: number[],
+): { weekly: FalloutPeriod[]; monthly: FalloutPeriod[] } {
+  const selected = selectedBins.filter((b) => Number.isFinite(b) && !isPassBin(b))
+  const byWeek = new Map<
+    string,
+    { key: string; label: string; volume: number; bins: Record<string, number> }
+  >()
+  const byMonth = new Map<
+    string,
+    { key: string; label: string; volume: number; bins: Record<string, number> }
+  >()
+
+  function touch(
+    map: Map<
+      string,
+      { key: string; label: string; volume: number; bins: Record<string, number> }
+    >,
+    key: string,
+    label: string,
+    u: ClassUnitRow,
+  ) {
+    if (!map.has(key)) map.set(key, { key, label, volume: 0, bins: {} })
+    const agg = map.get(key)!
+    agg.volume += 1
+    for (const b of selected) {
+      if (u.classBin === b) {
+        agg.bins[String(b)] = (agg.bins[String(b)] || 0) + 1
+      }
+    }
+  }
+
+  for (const u of units) {
+    const wk = weekKeyFromDay(u.endDay)
+    const mk = monthKeyFromDay(u.endDay)
+    touch(byWeek, wk, formatWeekLabel(wk), u)
+    touch(byMonth, mk, formatMonthLabel(mk), u)
+  }
+
+  function finalize(
+    map: Map<
+      string,
+      { key: string; label: string; volume: number; bins: Record<string, number> }
+    >,
+  ): FalloutPeriod[] {
+    return [...map.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((p) => {
+        const rates: Record<string, number> = {}
+        for (const b of selected) {
+          const c = p.bins[String(b)] || 0
+          rates[String(b)] = p.volume ? (100 * c) / p.volume : 0
+        }
+        return {
+          key: p.key,
+          label: p.label,
+          volume: p.volume,
+          bins: p.bins,
+          rates,
+        }
+      })
+  }
+
+  return {
+    weekly: finalize(byWeek),
+    monthly: finalize(byMonth),
   }
 }
 

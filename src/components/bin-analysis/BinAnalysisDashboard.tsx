@@ -258,10 +258,10 @@ export function BinAnalysisDashboard() {
       <header className="topbar">
         <div className="brand-block">
           <div className="brand">
-            Bin<span>Analysis</span>
+            Class<span>Yield</span>
           </div>
           <p className="brand-sub">
-            Class data only · Lots ending EN/CR excluded · HW parts via TIUID
+            Class yield · volume · TP · HW ↔ bin · Lots ending EN/CR excluded
           </p>
         </div>
         <AppNav />

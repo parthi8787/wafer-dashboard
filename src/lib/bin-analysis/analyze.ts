@@ -1,4 +1,9 @@
-import { chartBinId, isPassBin, type ClassUnitRow } from './types'
+import {
+  chartBinId,
+  isPassBin,
+  programMatchesFpFamily,
+  type ClassUnitRow,
+} from './types'
 import {
   formatMonthLabel,
   formatQuarterLabel,
@@ -238,6 +243,76 @@ export function buildBinFallout(
   return {
     weekly: finalize(byWeek),
     monthly: finalize(byMonth),
+  }
+}
+
+export type TokenFalloutPeriod = {
+  key: string
+  label: string
+  /** FP88 units in period */
+  volume: number
+  /** Units whose tfail contains the fail code */
+  qty: number
+  /** Fallout % = 100 * qty / volume */
+  falloutPct: number
+}
+
+/**
+ * E400G EDC fallouts (tfail code 54870700) for FP88 only.
+ * Weekly + monthly qty and fallout %.
+ */
+export function buildE400gEdcFallout(
+  units: ClassUnitRow[],
+): { weekly: TokenFalloutPeriod[]; monthly: TokenFalloutPeriod[]; totals: TokenFalloutPeriod } {
+  const fp88 = units.filter((u) => programMatchesFpFamily(u.prgnm, 'FP88'))
+  const byWeek = new Map<string, { key: string; label: string; volume: number; qty: number }>()
+  const byMonth = new Map<string, { key: string; label: string; volume: number; qty: number }>()
+
+  function touch(
+    map: Map<string, { key: string; label: string; volume: number; qty: number }>,
+    key: string,
+    label: string,
+    u: ClassUnitRow,
+  ) {
+    if (!map.has(key)) map.set(key, { key, label, volume: 0, qty: 0 })
+    const agg = map.get(key)!
+    agg.volume += 1
+    if (u.hasE400gEdcFail) agg.qty += 1
+  }
+
+  for (const u of fp88) {
+    const wk = weekKeyFromDay(u.endDay)
+    const mk = monthKeyFromDay(u.endDay)
+    touch(byWeek, wk, formatWeekLabel(wk), u)
+    touch(byMonth, mk, formatMonthLabel(mk), u)
+  }
+
+  function finalize(
+    map: Map<string, { key: string; label: string; volume: number; qty: number }>,
+  ): TokenFalloutPeriod[] {
+    return [...map.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((p) => ({
+        key: p.key,
+        label: p.label,
+        volume: p.volume,
+        qty: p.qty,
+        falloutPct: p.volume ? (100 * p.qty) / p.volume : 0,
+      }))
+  }
+
+  const volume = fp88.length
+  const qty = fp88.filter((u) => u.hasE400gEdcFail).length
+  return {
+    weekly: finalize(byWeek),
+    monthly: finalize(byMonth),
+    totals: {
+      key: 'all',
+      label: 'All',
+      volume,
+      qty,
+      falloutPct: volume ? (100 * qty) / volume : 0,
+    },
   }
 }
 

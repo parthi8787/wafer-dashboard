@@ -9,6 +9,10 @@ import {
   type FalloutPeriodPoint,
 } from '@/components/bin-analysis/BinFalloutChart'
 import { BinMultiSelect } from '@/components/bin-analysis/BinMultiSelect'
+import {
+  E400gEdcFalloutChart,
+  type E400gEdcPoint,
+} from '@/components/bin-analysis/E400gEdcFalloutChart'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import { FP_PROGRAM_FAMILIES, LCODE_TEMP_FILTERS } from '@/lib/bin-analysis/types'
 
@@ -46,6 +50,9 @@ type Summary = {
   binsFailOverall?: BinOpt[]
   falloutWeekly: FalloutPeriodPoint[]
   falloutMonthly: FalloutPeriodPoint[]
+  e400gEdcWeekly?: E400gEdcPoint[]
+  e400gEdcMonthly?: E400gEdcPoint[]
+  e400gEdcTotals?: E400gEdcPoint
 }
 
 type CsvFileOption = { value: string; label: string; bytes: number }
@@ -460,6 +467,31 @@ export function BinFalloutDashboard() {
               selectedBins={selectedBins}
               title="Stacked fallout — month"
             />
+          </section>
+
+          <section style={{ marginTop: 20 }}>
+            <div className="section-head" style={{ marginBottom: 10 }}>
+              <div>
+                <h2 className="panel-title">E400G EDC fallouts for FP88</h2>
+                <p className="panel-meta">
+                  Locked to FP88 · fail counter from <code className="mono">tfail</code> containing{' '}
+                  <code className="mono">54870700</code> · qty + fallout %
+                  {summary.e400gEdcTotals
+                    ? ` · total ${summary.e400gEdcTotals.qty.toLocaleString()} / ${summary.e400gEdcTotals.volume.toLocaleString()} (${summary.e400gEdcTotals.falloutPct.toFixed(2)}%)`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="probe-grid-2">
+              <E400gEdcFalloutChart
+                data={summary.e400gEdcWeekly || []}
+                title="E400G EDC fallouts for FP88 — weekly"
+              />
+              <E400gEdcFalloutChart
+                data={summary.e400gEdcMonthly || []}
+                title="E400G EDC fallouts for FP88 — monthly"
+              />
+            </div>
           </section>
         </>
       )}

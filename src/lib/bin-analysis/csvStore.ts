@@ -6,7 +6,11 @@ import type {
   BinAnalysisSnapshot,
   ClassUnitRow,
 } from './types'
-import { isExcludedLot } from './types'
+import {
+  E400G_EDC_TFAIL_CODE,
+  isExcludedLot,
+  tfailHasCode,
+} from './types'
 
 /** Default class export; UI also prefers newest CSV in data/bin-analysis. */
 const DEFAULT_REL =
@@ -65,8 +69,8 @@ function dayFromTimestamp(raw: string): string {
 
 /**
  * Map one export row → class unit.
- * Real dumps use: lotid, enddate, prgnm, curibin, tiuid, siteid, …
- * Heavy columns like `tfail` are ignored (never stored).
+ * Real dumps use: lotid, enddate, prgnm, curfbin, tiuid, siteid, tfail, …
+ * Full `tfail` text is not kept — only the E400G EDC code flag.
  */
 function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
   // Prefer hard bin (curfbin); fall back to soft bin for older samples
@@ -91,6 +95,10 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
 
   const tiuid = str(raw.tiuid ?? raw.TIUID ?? raw.hw_part ?? raw.hwPart)
   const siteId = str(raw.siteid ?? raw.siteId ?? raw.site_id ?? raw.tester)
+  const hasE400gEdcFail = tfailHasCode(
+    raw.tfail ?? raw.TFAIL,
+    E400G_EDC_TFAIL_CODE,
+  )
 
   return {
     lotid: str(raw.lotid ?? raw.lot_id ?? raw.lot) || 'UNKNOWN',
@@ -106,6 +114,7 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
     siteId: siteId || '—',
     testedAt,
     endDay,
+    hasE400gEdcFail,
   }
 }
 
@@ -218,11 +227,10 @@ class BinAnalysisStore {
       let rawRowCount = 0
 
       for (const row of parsed.data) {
-        // Drop huge payload columns early so GC can reclaim sooner
+        const u = parseRow(row)
+        // Drop huge payload after flagging so GC can reclaim sooner
         if ('tfail' in row) delete row.tfail
         if ('TFAIL' in row) delete row.TFAIL
-
-        const u = parseRow(row)
         if (!u) continue
         rawRowCount += 1
         if (isExcludedLot(u.lotid)) {

@@ -1,16 +1,19 @@
 import { NextResponse } from 'next/server'
 import {
   buildBinFallout,
+  buildE400gEdcFallout,
   buildPeriodSummaries,
   hardwareAnalysis,
   hwBinCommonality,
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
 import {
+  E400G_EDC_TFAIL_CODE,
   isCcoldPriorChotFail,
   isPassBin,
   lcodeMatchesTemp,
   programMatchesAnyFpFamily,
+  programMatchesFpFamily,
   type ClassUnitRow,
 } from '@/lib/bin-analysis/types'
 
@@ -82,6 +85,15 @@ export async function GET(req: Request) {
     }
     const fallout = buildBinFallout(filtered, falloutBins)
 
+    // E400G EDC chart is locked to FP88 — apply date/lot/temp filters but ignore UI FP ticks
+    const e400gParams = new URLSearchParams(url.searchParams)
+    e400gParams.delete('fpFamilies')
+    e400gParams.delete('fp')
+    const e400gBase = filterUnits(snap.units, e400gParams).filter((u) =>
+      programMatchesFpFamily(u.prgnm, 'FP88'),
+    )
+    const e400gEdc = buildE400gEdcFallout(e400gBase)
+
     return NextResponse.json({
       meta: {
         csvPath: snap.csvPath,
@@ -97,6 +109,8 @@ export async function GET(req: Request) {
         passBins: [1],
         passRule: 'curfbin 1 or 1xx (100–199)',
         falloutBins,
+        e400gEdcCode: E400G_EDC_TFAIL_CODE,
+        e400gEdcFamily: 'FP88',
       },
       filters: snap.filters,
       kpis: {
@@ -117,6 +131,9 @@ export async function GET(req: Request) {
       failBinCatalog: periods.failBinCatalog,
       falloutWeekly: fallout.weekly,
       falloutMonthly: fallout.monthly,
+      e400gEdcWeekly: e400gEdc.weekly,
+      e400gEdcMonthly: e400gEdc.monthly,
+      e400gEdcTotals: e400gEdc.totals,
       hardware: {
         tiuid: hardwareAnalysis(filtered, 'tiuid'),
       },

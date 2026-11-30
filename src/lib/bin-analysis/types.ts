@@ -29,11 +29,11 @@ export interface BinAnalysisSnapshot {
   loading: boolean
   error: string | null
   loadedAt: string | null
-  /** Rows kept after parse + EN/CR exclusion. */
+  /** Rows kept after parse + lot filters (M* only; EN/CR dropped). */
   rowCount: number
-  /** Raw rows parsed before EN/CR exclusion. */
+  /** Raw rows parsed before lot filters. */
   rawRowCount: number
-  /** Lots dropped because lotid ends with EN or CR. */
+  /** Lots dropped (non-M prefix and/or EN/CR suffix). */
   excludedLotCount: number
   excludedLotids: string[]
   fileBytes: number
@@ -42,14 +42,20 @@ export interface BinAnalysisSnapshot {
 }
 
 /**
- * Production lot picker / analysis exclude engineering (EN) and
- * customer-return (CR) lots. Matches suffix only, case-insensitive
- * (e.g. P648100CR, LOT123en).
+ * Keep production lots only:
+ * - lotid must start with M (case-insensitive), e.g. M646J723
+ * - still drop engineering (EN) / customer-return (CR) suffixes
  */
 export function isExcludedLot(lotid: string): boolean {
   const u = lotid.trim().toUpperCase()
   if (!u) return false
+  if (!u.startsWith('M')) return true
   return u.endsWith('EN') || u.endsWith('CR')
+}
+
+/** True when lotid is kept for analysis (M* and not EN/CR). */
+export function isKeptLot(lotid: string): boolean {
+  return !isExcludedLot(lotid)
 }
 
 /**

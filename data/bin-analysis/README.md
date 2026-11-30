@@ -6,7 +6,7 @@ Pure **class** data. Place export files in this folder and select them in the Bi
 
 | Column | Used as |
 |--------|---------|
-| `lotid` | Lot (lots ending `EN` / `CR` are **removed** from analysis) |
+| `lotid` | Lot — **only lots starting with `M`** are kept; `EN` / `CR` suffixes still removed |
 | `enddate` | Test date |
 | `prgnm` | Test program (TP) — program-family ticks match `X88` / `FP88` inside this string |
 | `curfbin` | Class **hard** bin — pass = any **3-digit `1xx`** (100–199), collapsed to **Bin 1** on share charts |
@@ -43,9 +43,11 @@ UI checkboxes: FP88, FP82, FP84, FP83, FP80, FP87.
 
 A program matches FP88 when `prgnm` contains `FP88` or `X88` (e.g. `FP8SX88B0H82B00S647`).
 
-## Lot exclusion
+## Lot filter
 
-Any `lotid` ending with **EN** or **CR** (case-insensitive), e.g. `P648100CR`, is dropped at load.
+Only `lotid` values starting with **M** (case-insensitive) are kept, e.g. `M646J723`.
+
+Any lot ending with **EN** or **CR** is still dropped (e.g. `P648100CR`, `M123EN`).
 
 ## Sample files
 

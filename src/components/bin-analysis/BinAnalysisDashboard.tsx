@@ -261,7 +261,7 @@ export function BinAnalysisDashboard() {
             Class<span>Yield</span>
           </div>
           <p className="brand-sub">
-            Class yield · volume · TP · HW ↔ bin · Lots ending EN/CR excluded
+            Class yield · volume · TP · HW ↔ bin · Lots must start with M (EN/CR dropped)
           </p>
         </div>
         <AppNav />
@@ -299,7 +299,7 @@ export function BinAnalysisDashboard() {
             ? `${fmt(config.rowCount)} rows · ${fmt((config.fileBytes || 0) / 1024, 1)} KB`
             : 'Not loaded'}
           {summary?.meta.excludedLotCount
-            ? ` · excluded ${summary.meta.excludedLotCount} EN/CR lot(s)`
+            ? ` · excluded ${summary.meta.excludedLotCount} non-M/EN/CR lot(s)`
             : ''}
         </div>
       </section>
@@ -594,8 +594,9 @@ export function BinAnalysisDashboard() {
           </code>
           . Pass = any 3-digit curfbin <code className="mono">1xx</code> (shown as Bin 1).
           Temp: CHOT=<code className="mono">6261</code>, CCOLD=<code className="mono">6212</code>.
-          Hardware = <code className="mono">tiuid</code>. Lots ending{' '}
-          <code className="mono">EN</code>/<code className="mono">CR</code> removed at load.
+          Hardware = <code className="mono">tiuid</code>. Only lots starting with{' '}
+          <code className="mono">M</code> are kept;{' '}
+          <code className="mono">EN</code>/<code className="mono">CR</code> still removed at load.
         </p>
       </section>
     </div>

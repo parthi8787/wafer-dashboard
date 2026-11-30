@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { isExcludedSuffixLot } from '@/lib/bin-analysis/types'
 import {
+  availableMonthsFromWafers,
   buildProbeBinCommonality,
   buildProbeBinFallout,
   filterWafersByFailPct,
+  filterWafersByMonths,
   probeFailBinCatalog,
   waferFailPct,
 } from '@/lib/probe/binAnalysis'
@@ -85,13 +87,19 @@ export async function GET(req: Request) {
 
     const fallout = buildProbeBinFallout(filtered, falloutBins)
 
-    // Map-only wafer fail% filter (overall 100−yield): 100 / 98 / 96 / 95
+    const availableMonths = availableMonthsFromWafers(filtered)
+
+    // Map-only filters: fail% + available months
     const mapFailPcts = parseList(
       url.searchParams.get('mapFailPcts') || url.searchParams.get('failPcts'),
     )
       .map((s) => Number(s))
       .filter((n) => Number.isFinite(n) && n > 0)
-    const mapWafers = filterWafersByFailPct(filtered, mapFailPcts)
+    const mapMonths = parseList(
+      url.searchParams.get('mapMonths') || url.searchParams.get('months'),
+    )
+    let mapWafers = filterWafersByFailPct(filtered, mapFailPcts)
+    mapWafers = filterWafersByMonths(mapWafers, mapMonths)
     const commonality = buildProbeBinCommonality(
       mapWafers,
       getProbeDies,
@@ -115,8 +123,10 @@ export async function GET(req: Request) {
         flows: flowsParam.length ? flowsParam : ['SDS', 'SDT', 'SDE'],
         mapFailPcts,
         mapFailPctMin: mapFailPcts.length ? Math.min(...mapFailPcts) : null,
+        mapMonths,
       },
       filters: state.filters,
+      availableMonths,
       kpis: {
         lots: lots.size,
         wafers: filtered.length,

@@ -139,6 +139,31 @@ export function filterWafersByFailPct(
   return wafers.filter((w) => waferFailPct(w) + 1e-9 >= minPct)
 }
 
+/** Available YYYY-MM keys (+ labels) from wafer endDay. */
+export function availableMonthsFromWafers(
+  wafers: ProbeWaferSummary[],
+): Array<{ key: string; label: string; wafers: number }> {
+  const counts = new Map<string, number>()
+  for (const w of wafers) {
+    if (!w.endDay || w.endDay.length < 7) continue
+    const key = monthKeyFromDay(w.endDay)
+    counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([key, n]) => ({ key, label: formatMonthLabel(key), wafers: n }))
+}
+
+/** Keep wafers in any of the selected months (YYYY-MM). Empty = keep all. */
+export function filterWafersByMonths(
+  wafers: ProbeWaferSummary[],
+  monthKeys: string[],
+): ProbeWaferSummary[] {
+  const wanted = new Set(monthKeys.filter(Boolean))
+  if (!wanted.size) return wafers
+  return wafers.filter((w) => w.endDay && wanted.has(monthKeyFromDay(w.endDay)))
+}
+
 /**
  * Spatial commonality of selected fail bins across wafers.
  * Per (x,y): waferCount = wafers with a die there; failCount = those that match selected bins.

@@ -69,8 +69,15 @@ function dayFromTimestamp(raw: string): string {
  * Heavy columns like `tfail` are ignored (never stored).
  */
 function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
+  // Prefer hard bin (curfbin); fall back to soft bin for older samples
   const classBin = num(
-    raw.class_bin ?? raw.classBin ?? raw.curibin ?? raw.softbin ?? raw.ibin,
+    raw.curfbin ??
+      raw.curFbin ??
+      raw.class_bin ??
+      raw.classBin ??
+      raw.curibin ??
+      raw.softbin ??
+      raw.ibin,
   )
   if (classBin == null) return null
 

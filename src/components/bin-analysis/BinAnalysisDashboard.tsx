@@ -8,9 +8,12 @@ import { HardwarePanel } from '@/components/bin-analysis/HardwarePanel'
 import { ActualSummaryTable } from '@/components/probe/ActualSummaryTable'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import { BinParetoChart, YieldTrendChart } from '@/components/probe/ProbeCharts'
+import { FP_PROGRAM_FAMILIES } from '@/lib/bin-analysis/types'
 
 const DEFAULT_PATH =
   'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv'
+
+const PASS_BINS = [1, 193]
 
 type PeriodRow = {
   key: string
@@ -115,6 +118,8 @@ type Filters = {
   lotids: string[]
   prgnm: string
   tiuid: string
+  /** Program family tokens matched inside prgnm (e.g. FP88 → X88). */
+  fpFamilies: string[]
 }
 
 const EMPTY: Filters = {
@@ -123,6 +128,7 @@ const EMPTY: Filters = {
   lotids: [],
   prgnm: '',
   tiuid: '',
+  fpFamilies: [],
 }
 
 function fmt(n: number | null | undefined, digits = 0) {
@@ -163,6 +169,7 @@ export function BinAnalysisDashboard() {
       if (next.lotids.length) qs.set('lotids', next.lotids.join(','))
       if (next.prgnm) qs.set('prgnm', next.prgnm)
       if (next.tiuid) qs.set('tiuid', next.tiuid)
+      if (next.fpFamilies.length) qs.set('fpFamilies', next.fpFamilies.join(','))
       const data = await request<Summary>(`/api/bin-analysis/summary?${qs}`)
       setSummary(data)
     } catch (err) {
@@ -365,29 +372,58 @@ export function BinAnalysisDashboard() {
         </button>
       </form>
 
-      <section className="probe-kpis">
-        <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Lots</div>
-          <div className="kpi-value">{fmt(summary?.kpis.lots)}</div>
+      <section className="ba-kpi-row">
+        <div className="probe-kpis ba-kpi-cards">
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">Lots</div>
+            <div className="kpi-value">{fmt(summary?.kpis.lots)}</div>
+          </div>
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">Programs</div>
+            <div className="kpi-value">{fmt(summary?.kpis.programs)}</div>
+          </div>
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">Volume</div>
+            <div className="kpi-value">{fmt(summary?.kpis.volume)}</div>
+          </div>
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">Yield</div>
+            <div className="kpi-value">{fmt(summary?.kpis.yieldPct, 1)}%</div>
+          </div>
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">Date span</div>
+            <div className="kpi-value kpi-value-sm">
+              {summary?.kpis.dateMin && summary?.kpis.dateMax
+                ? `${summary.kpis.dateMin.slice(5)} → ${summary.kpis.dateMax.slice(5)}`
+                : '—'}
+            </div>
+          </div>
         </div>
-        <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Programs</div>
-          <div className="kpi-value">{fmt(summary?.kpis.programs)}</div>
-        </div>
-        <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Volume</div>
-          <div className="kpi-value">{fmt(summary?.kpis.volume)}</div>
-        </div>
-        <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Yield</div>
-          <div className="kpi-value">{fmt(summary?.kpis.yieldPct, 1)}%</div>
-        </div>
-        <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Date span</div>
-          <div className="kpi-value kpi-value-sm">
-            {summary?.kpis.dateMin && summary?.kpis.dateMax
-              ? `${summary.kpis.dateMin.slice(5)} → ${summary.kpis.dateMax.slice(5)}`
-              : '—'}
+
+        <div className="panel panel-pad ba-fp-filter">
+          <div className="kpi-label">Program family</div>
+          <p className="ba-fp-hint">Match token inside TP name (FP88 → X88)</p>
+          <div className="ba-fp-checks">
+            {FP_PROGRAM_FAMILIES.map((fp) => {
+              const checked = filters.fpFamilies.includes(fp)
+              return (
+                <label key={fp} className="ba-fp-check">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      const next = checked
+                        ? filters.fpFamilies.filter((x) => x !== fp)
+                        : [...filters.fpFamilies, fp]
+                      const updated = { ...filters, fpFamilies: next }
+                      setFilters(updated)
+                      loadSummary(updated)
+                    }}
+                  />
+                  <span>{fp}</span>
+                </label>
+              )
+            })}
           </div>
         </div>
       </section>
@@ -455,13 +491,13 @@ export function BinAnalysisDashboard() {
               data={summary.weekly || []}
               title="Class yield — weekly"
               volumeLabel="Volume"
-              subtitle="Yield % = pass (bin 1) ÷ class units · bars = volume"
+              subtitle="Yield % = pass (curfbin 193 / 1) ÷ class units · bars = volume"
             />
             <YieldTrendChart
               data={summary.monthly || []}
               title="Class yield — monthly"
               volumeLabel="Volume"
-              subtitle="Yield % = pass (bin 1) ÷ class units · bars = volume"
+              subtitle="Yield % = pass (curfbin 193 / 1) ÷ class units · bars = volume"
             />
           </section>
 
@@ -470,13 +506,15 @@ export function BinAnalysisDashboard() {
               title="Class bin share — week"
               periods={summary.binParetoWeekly || []}
               overall={summary.binsOverall || []}
-              subtitle="Top 10 class bins as % of units (Bin 1 = pass) · tooltip sorted high → low"
+              passBins={PASS_BINS}
+              subtitle="Top 10 curfbin as % of units (193 = pass) · tooltip sorted high → low"
             />
             <BinParetoChart
               title="Class bin share — month"
               periods={summary.binParetoMonthly || []}
               overall={summary.binsOverall || []}
-              subtitle="Top 10 class bins as % of units (Bin 1 = pass) · tooltip sorted high → low"
+              passBins={PASS_BINS}
+              subtitle="Top 10 curfbin as % of units (193 = pass) · tooltip sorted high → low"
             />
           </section>
         </>
@@ -517,11 +555,13 @@ export function BinAnalysisDashboard() {
           <code className="mono">C:\Users\…\wafer-dashboard\data\bin-analysis</code>), then
           pick them from the dropdown. Columns:{' '}
           <code className="mono">
-            lotid, enddate, prgnm, curibin, tiuid
+            lotid, enddate, prgnm, curfbin, tiuid
           </code>
-          . Pass bin = 1. Hardware = <code className="mono">tiuid</code>. Lots ending{' '}
-          <code className="mono">EN</code>/<code className="mono">CR</code> are removed at
-          load.
+          . Pass = curfbin <code className="mono">193</code> (or <code className="mono">1</code>
+          ). Hardware = <code className="mono">tiuid</code>. Program family ticks match{' '}
+          <code className="mono">X88</code>/<code className="mono">X80</code>/… inside TP name.
+          Lots ending <code className="mono">EN</code>/<code className="mono">CR</code> are
+          removed at load.
         </p>
       </section>
     </div>

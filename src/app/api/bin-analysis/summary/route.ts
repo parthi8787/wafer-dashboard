@@ -5,7 +5,11 @@ import {
   hwBinCommonality,
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
-import type { ClassUnitRow } from '@/lib/bin-analysis/types'
+import {
+  isPassBin,
+  programMatchesAnyFpFamily,
+  type ClassUnitRow,
+} from '@/lib/bin-analysis/types'
 
 export const runtime = 'nodejs'
 
@@ -21,14 +25,17 @@ function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const lotids = new Set(parseList(params.get('lotids')))
   const prgnm = params.get('prgnm') || ''
   const tiuid = params.get('tiuid') || ''
+  const fpFamilies = parseList(params.get('fpFamilies') || params.get('fp'))
   const dateFrom = params.get('dateFrom') || ''
   const dateTo = params.get('dateTo') || ''
 
   return units.filter((u) => {
-    // EN/CR lots are already stripped at load; keep this filter defensive
     if (lotids.size && !lotids.has(u.lotid)) return false
     if (prgnm && u.prgnm !== prgnm) return false
     if (tiuid && u.tiuid !== tiuid) return false
+    if (fpFamilies.length && !programMatchesAnyFpFamily(u.prgnm, fpFamilies)) {
+      return false
+    }
     if (dateFrom && u.endDay < dateFrom) return false
     if (dateTo && u.endDay > dateTo) return false
     return true
@@ -49,7 +56,7 @@ export async function GET(req: Request) {
     const lots = new Set(filtered.map((u) => u.lotid))
     const programs = new Set(filtered.map((u) => u.prgnm).filter(Boolean))
     const tested = filtered.length
-    const pass = filtered.filter((u) => u.classBin === 1).length
+    const pass = filtered.filter((u) => isPassBin(u.classBin)).length
     const days = filtered.map((u) => u.endDay).filter(Boolean).sort()
     const tiuidPresent = filtered.filter((u) => u.tiuid && u.tiuid !== '—').length
 
@@ -66,6 +73,8 @@ export async function GET(req: Request) {
         loadedAt: snap.loadedAt,
         filteredRows: filtered.length,
         tiuidPresent,
+        binField: 'curfbin',
+        passBins: [1, 193],
       },
       filters: snap.filters,
       kpis: {

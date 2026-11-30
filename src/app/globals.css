@@ -860,6 +860,57 @@ a {
   margin-bottom: 16px;
 }
 
+.ba-kpi-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 0.7fr);
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: stretch;
+}
+
+.ba-kpi-cards {
+  margin-bottom: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ba-fp-filter .kpi-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ba-fp-hint {
+  margin: 4px 0 10px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.ba-fp-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.ba-fp-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: var(--mono);
+  color: #0a2540;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ba-fp-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: #0f766e;
+}
+
 .probe-kpi .kpi-label {
   color: var(--muted);
   font-size: 0.75rem;
@@ -1151,6 +1202,12 @@ a {
   .probe-main {
     grid-template-columns: 1fr;
   }
+  .ba-kpi-row {
+    grid-template-columns: 1fr;
+  }
+  .ba-kpi-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 700px) {
@@ -1160,6 +1217,12 @@ a {
   }
   .probe-kpis {
     grid-template-columns: 1fr 1fr;
+  }
+  .ba-kpi-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ba-fp-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .probe-grid-2 {
     grid-template-columns: 1fr;

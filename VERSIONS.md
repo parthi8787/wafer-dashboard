@@ -42,6 +42,14 @@ python update-and-start.py
 
 Both pull `main`, rebuild, then open http://localhost:5173.
 
+### Start only (no git pull / no update)
+
+```bat
+start-dashboard.bat
+```
+
+Starts the dashboard already on this PC (uses existing `.next` build; builds once if missing). Does **not** pull or update from Git.
+
 **Note:** `run-v0.0.bat` opens the **frozen old** Version 0.0 — not the latest dashboard.
 
 ## Rules for agents / future updates

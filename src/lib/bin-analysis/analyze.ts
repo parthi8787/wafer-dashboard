@@ -1,4 +1,4 @@
-import type { ClassUnitRow } from './types'
+import { isPassBin, type ClassUnitRow } from './types'
 import {
   formatMonthLabel,
   formatQuarterLabel,
@@ -43,7 +43,7 @@ function primaryTp(tpCounts: Record<string, number>): string {
 
 function addUnit(agg: PeriodAgg, u: ClassUnitRow) {
   agg.units += 1
-  if (u.classBin === 1) agg.pass += 1
+  if (isPassBin(u.classBin)) agg.pass += 1
   agg.binCounts[String(u.classBin)] = (agg.binCounts[String(u.classBin)] || 0) + 1
   if (u.prgnm) agg.tpCounts[u.prgnm] = (agg.tpCounts[u.prgnm] || 0) + 1
 }
@@ -158,7 +158,7 @@ export type HardwareStat = {
 function topBinName(units: ClassUnitRow[]) {
   const counts = new Map<string, number>()
   for (const u of units) {
-    if (u.classBin === 1) continue
+    if (isPassBin(u.classBin)) continue
     const label = `${u.classBin} ${u.classBinName}`
     counts.set(label, (counts.get(label) || 0) + 1)
   }
@@ -195,7 +195,7 @@ export function hardwareAnalysis(
 
   return [...groups.entries()]
     .map(([key, list]) => {
-      const fails = list.filter((u) => u.classBin !== 1).length
+      const fails = list.filter((u) => !isPassBin(u.classBin)).length
       return {
         key,
         dimension,
@@ -236,7 +236,7 @@ export function hwBinCommonality(
   dimension: HwDimension = 'tiuid',
   topN = 8,
 ): HwBinCommonality {
-  const failUnits = units.filter((u) => u.classBin !== 1)
+  const failUnits = units.filter((u) => !isPassBin(u.classBin))
   const binTotals = new Map<number, { name: string; count: number }>()
   for (const u of failUnits) {
     const cur = binTotals.get(u.classBin) || { name: u.classBinName, count: 0 }
@@ -261,7 +261,7 @@ export function hwBinCommonality(
   const rows = [...groups.entries()]
     .map(([hwKey, list]) => {
       const tested = list.length
-      const fails = list.filter((u) => u.classBin !== 1).length
+      const fails = list.filter((u) => !isPassBin(u.classBin)).length
       const bins: Record<string, { count: number; rate: number }> = {}
       for (const b of topBins) {
         const count = list.filter((u) => u.classBin === b.bin).length

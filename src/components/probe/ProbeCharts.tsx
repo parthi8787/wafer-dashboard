@@ -228,15 +228,19 @@ export function BinParetoChart({
   overall,
   title,
   subtitle,
+  passBins = [1],
 }: {
   periods: ParetoPeriod[]
   overall: Array<{ bin: number; count: number }>
   title: string
   subtitle?: string
+  /** Bin numbers treated as pass (green). Soft=1, class hardbin often 193. */
+  passBins?: number[]
 }) {
+  const passSet = new Set(passBins)
   const topBinIds = overall.slice(0, 10).map((b) => b.bin)
   const binColor = (id: number, i: number) =>
-    id === 1 ? '#1b8a5a' : BIN_PALETTE[i % BIN_PALETTE.length]
+    passSet.has(id) ? '#1b8a5a' : BIN_PALETTE[i % BIN_PALETTE.length]
 
   const trendRows = periods.map((p) => {
     const denom =
@@ -246,7 +250,7 @@ export function BinParetoChart({
     const row: Record<string, string | number> = { label: p.label }
     topBinIds.forEach((id) => {
       const count =
-        id === 1 && p.pass != null
+        passSet.has(id) && p.pass != null
           ? p.pass
           : p.bins.find((b) => b.bin === id)?.count || 0
       row[`bin_${id}`] = (100 * count) / denom
@@ -290,7 +294,7 @@ export function BinParetoChart({
               <Bar
                 key={id}
                 dataKey={`bin_${id}`}
-                name={id === 1 ? 'Bin 1 (pass)' : `Bin ${id}`}
+                name={passSet.has(id) ? `Bin ${id} (pass)` : `Bin ${id}`}
                 stackId="a"
                 fill={binColor(id, i)}
               />

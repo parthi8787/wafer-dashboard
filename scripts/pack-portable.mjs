@@ -274,6 +274,7 @@ Notes
 - Do not delete the .next, node_modules, or runtime folders.
 - If port 5173 is busy, close the other dashboard window and try again.
 - Corporate proxy/firewall must allow https://nodejs.org for the first-run download.
+- To update later without Git: run UPDATE-DASHBOARD.bat (pulls latest zip from OneDrive).
 `,
 )
 
@@ -282,7 +283,137 @@ write(
   `Share this whole "wafer-dashboard-portable" folder (or zip it).
 Recipients: double-click START-DASHBOARD.bat
 (First run auto-downloads Node.js LTS if needed — no Git/Python/Cursor.)
+
+To get a newer build later: double-click UPDATE-DASHBOARD.bat
+(overwrites app files from OneDrive; keeps your CSV data).
 `,
+)
+
+write(
+  path.join(out, 'update-url.txt'),
+  `# Paste a SharePoint/OneDrive "anyone in org can view" link to wafer-dashboard-portable.zip
+# Example: create share link on the zip in "wafer dashboard" folder, paste URL below (no #).
+#
+`,
+)
+
+write(
+  path.join(out, 'UPDATE-DASHBOARD.bat'),
+  `@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+cd /d "%~dp0"
+
+echo.
+echo === Update Wafer Dashboard from OneDrive ===
+echo Keeps your CSV files. Overwrites app files with the latest zip.
+echo.
+
+set "ZIPNAME=wafer-dashboard-portable.zip"
+set "TMPDIR=%TEMP%\\wafer-dashboard-update-%RANDOM%"
+set "ZIPFILE=%TMPDIR%\\%ZIPNAME%"
+set "EXTRACT=%TMPDIR%\\extract"
+mkdir "%TMPDIR%" >nul 2>&1
+mkdir "%EXTRACT%" >nul 2>&1
+
+REM --- 1) Prefer synced OneDrive folder (same PC / synced share) ---
+set "SRC="
+if defined OneDriveCommercial if exist "%OneDriveCommercial%\\wafer dashboard\\%ZIPNAME%" set "SRC=%OneDriveCommercial%\\wafer dashboard\\%ZIPNAME%"
+if not defined SRC if defined OneDrive if exist "%OneDrive%\\wafer dashboard\\%ZIPNAME%" set "SRC=%OneDrive%\\wafer dashboard\\%ZIPNAME%"
+if not defined SRC if exist "%USERPROFILE%\\OneDrive - Altera\\wafer dashboard\\%ZIPNAME%" set "SRC=%USERPROFILE%\\OneDrive - Altera\\wafer dashboard\\%ZIPNAME%"
+if not defined SRC if exist "%USERPROFILE%\\OneDrive\\wafer dashboard\\%ZIPNAME%" set "SRC=%USERPROFILE%\\OneDrive\\wafer dashboard\\%ZIPNAME%"
+
+if defined SRC (
+  echo Found synced OneDrive zip:
+  echo   !SRC!
+  copy /Y "!SRC!" "%ZIPFILE%" >nul
+  goto :extract
+)
+
+REM --- 2) Download from update-url.txt ---
+set "URL="
+if exist "%~dp0update-url.txt" (
+  for /f "usebackq eol=# tokens=* delims=" %%U in ("%~dp0update-url.txt") do (
+    if not defined URL if not "%%U"=="" set "URL=%%U"
+  )
+)
+
+if not defined URL (
+  echo Could not find the update zip.
+  echo.
+  echo Fix one of these:
+  echo   A^) Sync the OneDrive folder "wafer dashboard" on this PC
+  echo   B^) Put a SharePoint download/share link in update-url.txt
+  echo.
+  echo OneDrive folder:
+  echo   https://altera-my.sharepoint.com/  ^(Documents\\wafer dashboard^)
+  echo.
+  pause
+  exit /b 1
+)
+
+echo Downloading from update-url.txt ...
+echo !URL!
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "try { Invoke-WebRequest -Uri '!URL!' -OutFile '%ZIPFILE%' -UseBasicParsing } catch { Write-Error $_; exit 1 }"
+if errorlevel 1 (
+  echo Download failed. Check update-url.txt and your network/SSO.
+  pause
+  exit /b 1
+)
+
+:extract
+echo.
+echo Backing up your CSV data...
+mkdir "%TMPDIR%\\csv-bak\\bin-analysis" >nul 2>&1
+mkdir "%TMPDIR%\\csv-bak\\probe" >nul 2>&1
+copy /Y "%~dp0data\\bin-analysis\\*.csv" "%TMPDIR%\\csv-bak\\bin-analysis\\" >nul 2>&1
+copy /Y "%~dp0data\\probe\\*.csv" "%TMPDIR%\\csv-bak\\probe\\" >nul 2>&1
+
+echo Extracting update...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "Expand-Archive -Path '%ZIPFILE%' -DestinationPath '%EXTRACT%' -Force"
+if errorlevel 1 (
+  echo Extract failed.
+  pause
+  exit /b 1
+)
+
+echo Overwriting app files...
+xcopy /E /Y /I /Q "%EXTRACT%\\*" "%~dp0" >nul
+if errorlevel 1 (
+  echo Copy failed.
+  pause
+  exit /b 1
+)
+
+echo Restoring your CSV files...
+copy /Y "%TMPDIR%\\csv-bak\\bin-analysis\\*.csv" "%~dp0data\\bin-analysis\\" >nul 2>&1
+copy /Y "%TMPDIR%\\csv-bak\\probe\\*.csv" "%~dp0data\\probe\\" >nul 2>&1
+
+rmdir /S /Q "%TMPDIR%" >nul 2>&1
+
+echo.
+echo Update complete.
+if exist "%~dp0VERSION.txt" (
+  echo New version:
+  type "%~dp0VERSION.txt"
+)
+echo.
+echo Run START-DASHBOARD.bat to open the new build.
+echo.
+pause
+`,
+)
+
+write(
+  path.join(out, 'VERSION.txt'),
+  (() => {
+    const verPath = path.join(root, 'VERSION')
+    const ver = fs.existsSync(verPath)
+      ? fs.readFileSync(verPath, 'utf8').trim()
+      : '0.1'
+    return `version=${ver}\nbuiltAt=${new Date().toISOString()}\n`
+  })(),
 )
 
 console.log('')
@@ -290,3 +421,4 @@ console.log('Portable package ready:')
 console.log(' ', out)
 console.log('')
 console.log('Zip that folder and share it. START-DASHBOARD.bat auto-fetches Node LTS if missing.')
+console.log('Users can later run UPDATE-DASHBOARD.bat to overwrite from OneDrive.')

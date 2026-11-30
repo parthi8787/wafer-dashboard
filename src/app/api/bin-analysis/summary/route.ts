@@ -8,7 +8,8 @@ import {
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
 import {
-  E400G_EDC_TFAIL_CODE,
+  E400G_EDC_FABRIC_CONFIG_TFAIL_CODE,
+  E400G_EDC_VERIFY_TFAIL_CODE,
   isCcoldPriorChotFail,
   isPassBin,
   lcodeMatchesTemp,
@@ -85,14 +86,15 @@ export async function GET(req: Request) {
     }
     const fallout = buildBinFallout(filtered, falloutBins)
 
-    // E400G EDC chart is locked to FP88 — apply date/lot/temp filters but ignore UI FP ticks
+    // E400G EDC charts locked to FP88 — date/lot/temp filters apply; UI FP ticks ignored
     const e400gParams = new URLSearchParams(url.searchParams)
     e400gParams.delete('fpFamilies')
     e400gParams.delete('fp')
     const e400gBase = filterUnits(snap.units, e400gParams).filter((u) =>
       programMatchesFpFamily(u.prgnm, 'FP88'),
     )
-    const e400gEdc = buildE400gEdcFallout(e400gBase)
+    const e400gVerify = buildE400gEdcFallout(e400gBase, 'verify')
+    const e400gFabric = buildE400gEdcFallout(e400gBase, 'fabricConfig')
 
     return NextResponse.json({
       meta: {
@@ -109,8 +111,11 @@ export async function GET(req: Request) {
         passBins: [1],
         passRule: 'curfbin 1 or 1xx (100–199)',
         falloutBins,
-        e400gEdcCode: E400G_EDC_TFAIL_CODE,
         e400gEdcFamily: 'FP88',
+        e400gEdcVerifyCode: E400G_EDC_VERIFY_TFAIL_CODE,
+        e400gEdcFabricConfigCode: E400G_EDC_FABRIC_CONFIG_TFAIL_CODE,
+        /** @deprecated alias of verify code */
+        e400gEdcCode: E400G_EDC_VERIFY_TFAIL_CODE,
       },
       filters: snap.filters,
       kpis: {
@@ -131,9 +136,16 @@ export async function GET(req: Request) {
       failBinCatalog: periods.failBinCatalog,
       falloutWeekly: fallout.weekly,
       falloutMonthly: fallout.monthly,
-      e400gEdcWeekly: e400gEdc.weekly,
-      e400gEdcMonthly: e400gEdc.monthly,
-      e400gEdcTotals: e400gEdc.totals,
+      e400gEdcVerifyWeekly: e400gVerify.weekly,
+      e400gEdcVerifyMonthly: e400gVerify.monthly,
+      e400gEdcVerifyTotals: e400gVerify.totals,
+      e400gEdcFabricConfigWeekly: e400gFabric.weekly,
+      e400gEdcFabricConfigMonthly: e400gFabric.monthly,
+      e400gEdcFabricConfigTotals: e400gFabric.totals,
+      /** @deprecated aliases → Verify */
+      e400gEdcWeekly: e400gVerify.weekly,
+      e400gEdcMonthly: e400gVerify.monthly,
+      e400gEdcTotals: e400gVerify.totals,
       hardware: {
         tiuid: hardwareAnalysis(filtered, 'tiuid'),
       },

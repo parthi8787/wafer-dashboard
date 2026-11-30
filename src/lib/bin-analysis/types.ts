@@ -85,20 +85,23 @@ export function lcodeMatchesTemp(lcode: string, tempIds: string[]): boolean {
   return wanted.has(String(lcode).trim())
 }
 
-/** CHOT fail hardbin — must not count under CCOLD (lcode 6212). */
-export const CHOT_FAIL_BIN = 7299
-export const LCODE_CHOT = '6261'
+/**
+ * Bin 7299 on CCOLD (6212) = prior CHOT fail carried into cold.
+ * Example (lot A):
+ *   CHOT 6261: 50 tested, 2 fail bin 5481 → yield 96%
+ *   CCOLD 6212: 50 rows, but those 2 show as bin 7299 → drop them
+ *               → 48 tested, 48 pass → yield 100%
+ * Do NOT move 7299 into CHOT (already counted as the real CHOT fail).
+ */
+export const CCOLD_PRIOR_CHOT_FAIL_BIN = 7299
 export const LCODE_CCOLD = '6212'
 
-/**
- * Bin 7299 is a CHOT failure. If it appears on a CCOLD (6212) row,
- * attribute it to CHOT (6261) so it is removed from CCOLD calculations.
- */
-export function normalizeUnitTemp(u: ClassUnitRow): ClassUnitRow {
-  if (u.classBin === CHOT_FAIL_BIN && String(u.lcode).trim() === LCODE_CCOLD) {
-    return { ...u, lcode: LCODE_CHOT }
-  }
-  return u
+/** True when this CCOLD row should be excluded from all CCOLD math. */
+export function isCcoldPriorChotFail(u: ClassUnitRow): boolean {
+  return (
+    String(u.lcode).trim() === LCODE_CCOLD &&
+    u.classBin === CCOLD_PRIOR_CHOT_FAIL_BIN
+  )
 }
 
 /** Program-family chips: match token inside prgnm (FP88 → X88 / FP88). */

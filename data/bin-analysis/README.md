@@ -25,7 +25,9 @@ Pure **class** data. Place export files in this folder and select them in the Bi
 
 UI checkboxes: **CHOT** (`lcode` 6261), **CCOLD** (`lcode` 6212).
 
-**Bin 7299** is a CHOT fail. If it appears on CCOLD (`6212`) rows, it is re-attributed to CHOT (`6261`) and removed from CCOLD calculations.
+**Bin 7299** on CCOLD (`6212`) means a prior CHOT fail carried into cold. Those rows are **dropped from CCOLD only** (not added to CHOT).
+
+Example lot A: CHOT 50 tested / 2 fail → 96%; CCOLD has 2× bin 7299 → exclude them → 48/48 = 100%.
 
 ## Pull code without CSV overwrite
 

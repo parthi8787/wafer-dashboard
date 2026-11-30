@@ -45,6 +45,7 @@ type Summary = {
     flows?: string[]
     mapFailPcts?: number[]
     mapFailPctMin?: number | null
+    mapMonths?: string[]
   }
   filters: {
     lotids: string[]
@@ -61,6 +62,7 @@ type Summary = {
     dateMax: string | null
   }
   failBinCatalog?: BinOpt[]
+  availableMonths?: Array<{ key: string; label: string; wafers: number }>
   falloutWeekly: FalloutPeriodPoint[]
   falloutMonthly: FalloutPeriodPoint[]
   commonality: Commonality
@@ -87,6 +89,8 @@ type Filters = {
   falloutBins: number[]
   /** Map-only: wafer overall fail% thresholds (100/98/96/95). */
   mapFailPcts: number[]
+  /** Map-only: YYYY-MM keys from available months. */
+  mapMonths: string[]
 }
 
 const EMPTY: Filters = {
@@ -98,6 +102,7 @@ const EMPTY: Filters = {
   flows: ['SDS', 'SDT', 'SDE'],
   falloutBins: [],
   mapFailPcts: [],
+  mapMonths: [],
 }
 
 function fmt(n: number | null | undefined, digits = 0) {
@@ -139,6 +144,7 @@ export function SortBinAnalysisDashboard() {
       if (next.flows.length) qs.set('flows', next.flows.join(','))
       if (next.falloutBins.length) qs.set('falloutBins', next.falloutBins.join(','))
       if (next.mapFailPcts.length) qs.set('mapFailPcts', next.mapFailPcts.join(','))
+      if (next.mapMonths.length) qs.set('mapMonths', next.mapMonths.join(','))
       const data = await request<Summary>(`/api/probe/bin-analysis/summary?${qs}`)
       setSummary(data)
       if (!next.falloutBins.length && data.meta.falloutBins?.length) {
@@ -458,7 +464,7 @@ export function SortBinAnalysisDashboard() {
               <div>
                 <h2 className="panel-title">Wafer map commonality</h2>
                 <p className="panel-meta">
-                  Select map wafers by (1) overall fail % · (2) SDS/SDT/SDE · (3) bin list ·
+                  Select map wafers by (1) fail % · (2) SDS/SDT/SDE · (3) bins · (4) month ·
                   color = how often the same (x,y) fails
                   {summary.meta.mapWafers != null
                     ? ` · map wafers ${fmt(summary.meta.mapWafers)} / ${fmt(summary.meta.filteredWafers)}`
@@ -471,7 +477,7 @@ export function SortBinAnalysisDashboard() {
               className="ba-kpi-row"
               style={{
                 marginBottom: 14,
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               }}
             >
               <div className="panel panel-pad ba-fp-filter">
@@ -563,6 +569,41 @@ export function SortBinAnalysisDashboard() {
                       </label>
                     )
                   })}
+                </div>
+              </div>
+
+              <div className="panel panel-pad ba-fp-filter">
+                <div className="kpi-label">4) Month</div>
+                <p className="ba-fp-hint">
+                  Available months in current filters (none = all months)
+                </p>
+                <div className="ba-fp-checks ba-fp-checks-2">
+                  {(summary.availableMonths || []).map((m) => {
+                    const checked = filters.mapMonths.includes(m.key)
+                    return (
+                      <label key={m.key} className="ba-fp-check">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const next = checked
+                              ? filters.mapMonths.filter((x) => x !== m.key)
+                              : [...filters.mapMonths, m.key].sort()
+                            const updated = { ...filters, mapMonths: next }
+                            setFilters(updated)
+                            loadSummary(updated)
+                          }}
+                        />
+                        <span>
+                          {m.label}
+                          <span className="ba-fp-sub"> {fmt(m.wafers)}</span>
+                        </span>
+                      </label>
+                    )
+                  })}
+                  {!(summary.availableMonths || []).length && (
+                    <span className="muted small">No months in filter</span>
+                  )}
                 </div>
               </div>
             </div>

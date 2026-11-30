@@ -5,7 +5,7 @@ import {
   hwBinCommonality,
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
-import { isExcludedLot, type ClassUnitRow } from '@/lib/bin-analysis/types'
+import type { ClassUnitRow } from '@/lib/bin-analysis/types'
 
 export const runtime = 'nodejs'
 
@@ -25,8 +25,7 @@ function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const dateTo = params.get('dateTo') || ''
 
   return units.filter((u) => {
-    // Always drop engineering / customer-return lots from analysis + selection scope
-    if (isExcludedLot(u.lotid)) return false
+    // EN/CR lots are already stripped at load; keep this filter defensive
     if (lotids.size && !lotids.has(u.lotid)) return false
     if (prgnm && u.prgnm !== prgnm) return false
     if (tiuid && u.tiuid !== tiuid) return false
@@ -52,6 +51,7 @@ export async function GET(req: Request) {
     const tested = filtered.length
     const pass = filtered.filter((u) => u.classBin === 1).length
     const days = filtered.map((u) => u.endDay).filter(Boolean).sort()
+    const tiuidPresent = filtered.filter((u) => u.tiuid && u.tiuid !== '—').length
 
     const periods = buildPeriodSummaries(filtered)
 
@@ -59,9 +59,13 @@ export async function GET(req: Request) {
       meta: {
         csvPath: snap.csvPath,
         rowCount: snap.rowCount,
+        rawRowCount: snap.rawRowCount,
+        excludedLotCount: snap.excludedLotCount,
+        excludedLotids: snap.excludedLotids,
         fileBytes: snap.fileBytes,
         loadedAt: snap.loadedAt,
         filteredRows: filtered.length,
+        tiuidPresent,
       },
       filters: snap.filters,
       kpis: {

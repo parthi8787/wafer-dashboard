@@ -41,7 +41,19 @@ export function listCsvFiles(subdir: string): CsvFileOption[] {
       bytes: st.size,
     })
   }
-  return out.sort((a, b) => a.label.localeCompare(b.label))
+  // Newest files first so latest class exports appear at the top of the dropdown
+  return out.sort((a, b) => {
+    const aAbs = path.join(dir, a.label)
+    const bAbs = path.join(dir, b.label)
+    try {
+      const am = fs.statSync(/*turbopackIgnore: true*/ aAbs).mtimeMs
+      const bm = fs.statSync(/*turbopackIgnore: true*/ bAbs).mtimeMs
+      if (bm !== am) return bm - am
+    } catch {
+      /* ignore */
+    }
+    return a.label.localeCompare(b.label)
+  })
 }
 
 /** Map an absolute csvPath back to a dropdown value when possible. */

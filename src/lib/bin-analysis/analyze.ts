@@ -173,22 +173,16 @@ function topBinName(units: ClassUnitRow[]) {
   return best
 }
 
-export type HwDimension =
-  | 'tiuid'
-  | 'testerId'
-  | 'testSite'
-  | 'handlerId'
-  | 'chamber'
-  | 'proberId'
+export type HwDimension = 'tiuid' | 'siteId'
 
 function hwKey(u: ClassUnitRow, dimension: HwDimension): string {
-  if (dimension === 'testSite') return String(u.testSite)
-  return String(u[dimension])
+  return String(u[dimension] || '')
 }
 
 export function hardwareAnalysis(
   units: ClassUnitRow[],
   dimension: HwDimension = 'tiuid',
+  limit = 40,
 ): HardwareStat[] {
   const groups = new Map<string, ClassUnitRow[]>()
   for (const u of units) {
@@ -211,7 +205,8 @@ export function hardwareAnalysis(
         topClassBin: topBinName(list),
       }
     })
-    .sort((a, b) => b.failRate - a.failRate)
+    .sort((a, b) => b.tested - a.tested || b.failRate - a.failRate)
+    .slice(0, limit)
 }
 
 export type HwBinCell = {
@@ -282,7 +277,9 @@ export function hwBinCommonality(
         bins,
       }
     })
-    .sort((a, b) => b.failRate - a.failRate)
+    // Prefer parts with meaningful volume, then higher fail rate
+    .sort((a, b) => b.tested - a.tested || b.failRate - a.failRate)
+    .slice(0, 40)
 
   const hotAssociations: HwBinCell[] = []
   for (const row of rows) {

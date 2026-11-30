@@ -8,7 +8,9 @@ import type {
 } from './types'
 import { isExcludedLot } from './types'
 
-const DEFAULT_REL = 'data/bin-analysis/class-units.csv'
+/** Default class export; UI also prefers newest CSV in data/bin-analysis. */
+const DEFAULT_REL =
+  'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv'
 
 function projectRoot() {
   return process.cwd()
@@ -56,28 +58,32 @@ function str(v: unknown): string {
 
 function dayFromTimestamp(raw: string): string {
   if (!raw) return ''
-  // Accept ISO or already YYYY-MM-DD
+  // Accept ISO, `YYYY-MM-DD HH:mm:ss`, or already YYYY-MM-DD
   const m = raw.match(/^(\d{4}-\d{2}-\d{2})/)
   return m ? m[1] : ''
 }
 
+/**
+ * Map one export row → class unit.
+ * Real dumps use: lotid, enddate, prgnm, curibin, tiuid, siteid, …
+ * Heavy columns like `tfail` are ignored (never stored).
+ */
 function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
-  const classBin = num(raw.class_bin ?? raw.classBin ?? raw.curibin ?? raw.softbin)
+  const classBin = num(
+    raw.class_bin ?? raw.classBin ?? raw.curibin ?? raw.softbin ?? raw.ibin,
+  )
   if (classBin == null) return null
 
-  const testedAt = str(raw.tested_at ?? raw.testedAt ?? raw.enddate ?? raw.date)
-  const endDay = dayFromTimestamp(testedAt) || dayFromTimestamp(str(raw.end_day ?? raw.endDay))
+  const testedAt = str(
+    raw.tested_at ?? raw.testedAt ?? raw.enddate ?? raw.endDate ?? raw.date,
+  )
+  const endDay =
+    dayFromTimestamp(testedAt) ||
+    dayFromTimestamp(str(raw.end_day ?? raw.endDay ?? raw.begindt))
   if (!endDay) return null
 
-  const testerId = str(raw.tester_id ?? raw.testerId ?? raw.tester) || '—'
-  const handlerId = str(raw.handler_id ?? raw.handlerId ?? raw.handler) || '—'
-  const chamber = str(raw.chamber) || '—'
-  const proberId = str(raw.prober_id ?? raw.proberId ?? raw.prober) || '—'
-  const tiuid =
-    str(raw.tiuid ?? raw.TIUID ?? raw.hw_part ?? raw.hwPart) ||
-    // Fallback for older sample CSVs without tiuid
-    [testerId, handlerId, chamber, proberId].filter((x) => x && x !== '—').join('/') ||
-    '—'
+  const tiuid = str(raw.tiuid ?? raw.TIUID ?? raw.hw_part ?? raw.hwPart)
+  const siteId = str(raw.siteid ?? raw.siteId ?? raw.site_id ?? raw.tester)
 
   return {
     lotid: str(raw.lotid ?? raw.lot_id ?? raw.lot) || 'UNKNOWN',
@@ -86,13 +92,10 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
     ),
     classBin,
     classBinName:
-      str(raw.class_bin_name ?? raw.classBinName ?? raw.bin_name) || `BIN_${classBin}`,
-    tiuid,
-    testerId,
-    testSite: num(raw.test_site ?? raw.testSite ?? raw.site) ?? 0,
-    handlerId,
-    chamber,
-    proberId,
+      str(raw.class_bin_name ?? raw.classBinName ?? raw.bin_name ?? raw.ibinctr) ||
+      `BIN_${classBin}`,
+    tiuid: tiuid || '—',
+    siteId: siteId || '—',
     testedAt,
     endDay,
   }
@@ -105,7 +108,6 @@ function buildFilters(units: ClassUnitRow[]): BinAnalysisFiltersMeta {
   const tiuids = new Set<string>()
 
   for (const u of units) {
-    if (isExcludedLot(u.lotid)) continue
     lotids.add(u.lotid)
     if (u.prgnm) prgnms.add(u.prgnm)
     classMap.set(u.classBin, u.classBinName)
@@ -122,14 +124,17 @@ function buildFilters(units: ClassUnitRow[]): BinAnalysisFiltersMeta {
   }
 }
 
-class BinAnalysisStore {
-  private snapshot: BinAnalysisSnapshot = {
+function emptySnapshot(): BinAnalysisSnapshot {
+  return {
     csvPath: null,
     loaded: false,
     loading: false,
     error: null,
     loadedAt: null,
     rowCount: 0,
+    rawRowCount: 0,
+    excludedLotCount: 0,
+    excludedLotids: [],
     fileBytes: 0,
     filters: {
       lotids: [],
@@ -139,6 +144,10 @@ class BinAnalysisStore {
     },
     units: [],
   }
+}
+
+class BinAnalysisStore {
+  private snapshot: BinAnalysisSnapshot = emptySnapshot()
 
   private loadPromise: Promise<BinAnalysisSnapshot> | null = null
 
@@ -152,7 +161,6 @@ class BinAnalysisStore {
     const defaultPath = resolveCsvPath(
       process.env.BIN_ANALYSIS_CSV_PATH || DEFAULT_REL,
     )
-    // Fall back to legacy sample filename if new default missing
     try {
       return await this.loadFromPath(defaultPath)
     } catch {
@@ -175,13 +183,9 @@ class BinAnalysisStore {
 
       if (!fs.existsSync(/*turbopackIgnore: true*/ absolute)) {
         this.snapshot = {
-          ...this.snapshot,
-          loaded: false,
-          loading: false,
+          ...emptySnapshot(),
+          csvPath: absolute,
           error: `CSV not found: ${absolute}`,
-          units: [],
-          rowCount: 0,
-          fileBytes: 0,
         }
         return this.snapshot
       }
@@ -192,6 +196,8 @@ class BinAnalysisStore {
         header: true,
         skipEmptyLines: true,
         dynamicTyping: false,
+        // Multiline quoted fields (e.g. tfail arrays) must stay intact
+        newline: '\n',
       })
 
       if (parsed.errors.length) {
@@ -200,9 +206,22 @@ class BinAnalysisStore {
       }
 
       const units: ClassUnitRow[] = []
+      const excludedLotids = new Set<string>()
+      let rawRowCount = 0
+
       for (const row of parsed.data) {
+        // Drop huge payload columns early so GC can reclaim sooner
+        if ('tfail' in row) delete row.tfail
+        if ('TFAIL' in row) delete row.TFAIL
+
         const u = parseRow(row)
-        if (u) units.push(u)
+        if (!u) continue
+        rawRowCount += 1
+        if (isExcludedLot(u.lotid)) {
+          excludedLotids.add(u.lotid)
+          continue
+        }
+        units.push(u)
       }
 
       this.snapshot = {
@@ -212,6 +231,9 @@ class BinAnalysisStore {
         error: null,
         loadedAt: new Date().toISOString(),
         rowCount: units.length,
+        rawRowCount,
+        excludedLotCount: excludedLotids.size,
+        excludedLotids: [...excludedLotids].sort(),
         fileBytes: stat.size,
         filters: buildFilters(units),
         units,

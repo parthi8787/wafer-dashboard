@@ -21,6 +21,9 @@ const FLOW_OPTS = [
   { id: 'SDE', label: 'SDE', lcode: SDE_LCODE },
 ] as const
 
+/** Wafer selected-bin fail % thresholds for commonality map. */
+const MAP_FAIL_PCT_OPTS = [100, 98, 96, 95] as const
+
 type BinOpt = { bin: number; count: number }
 
 type Commonality = {
@@ -37,8 +40,11 @@ type Summary = {
     fileBytes: number
     loadedAt: string | null
     filteredWafers: number
+    mapWafers?: number
     falloutBins?: number[]
     flows?: string[]
+    mapFailPcts?: number[]
+    mapFailPctMin?: number | null
   }
   filters: {
     lotids: string[]
@@ -79,6 +85,8 @@ type Filters = {
   prdct: string
   flows: string[]
   falloutBins: number[]
+  /** Map-only: wafer overall fail% thresholds (100/98/96/95). */
+  mapFailPcts: number[]
 }
 
 const EMPTY: Filters = {
@@ -89,6 +97,7 @@ const EMPTY: Filters = {
   prdct: '',
   flows: ['SDS', 'SDT', 'SDE'],
   falloutBins: [],
+  mapFailPcts: [],
 }
 
 function fmt(n: number | null | undefined, digits = 0) {
@@ -129,6 +138,7 @@ export function SortBinAnalysisDashboard() {
       if (next.prdct) qs.set('prdct', next.prdct)
       if (next.flows.length) qs.set('flows', next.flows.join(','))
       if (next.falloutBins.length) qs.set('falloutBins', next.falloutBins.join(','))
+      if (next.mapFailPcts.length) qs.set('mapFailPcts', next.mapFailPcts.join(','))
       const data = await request<Summary>(`/api/probe/bin-analysis/summary?${qs}`)
       setSummary(data)
       if (!next.falloutBins.length && data.meta.falloutBins?.length) {
@@ -369,8 +379,8 @@ export function SortBinAnalysisDashboard() {
         </div>
 
         <div className="panel panel-pad ba-fp-filter">
-          <div className="kpi-label">Probe flow</div>
-          <p className="ba-fp-hint">Tick SDS / SDT / SDE for fallout + commonality map</p>
+          <div className="kpi-label">Probe flow (SDS / SDT / SDE)</div>
+          <p className="ba-fp-hint">Applies to fallout charts and wafer map</p>
           <div className="ba-fp-checks ba-fp-checks-2">
             {FLOW_OPTS.map((flow) => {
               const checked = filters.flows.includes(flow.id)
@@ -444,16 +454,119 @@ export function SortBinAnalysisDashboard() {
           </section>
 
           <section className="panel panel-pad" style={{ marginTop: 20 }}>
-            <div className="section-head" style={{ marginBottom: 10 }}>
+            <div className="section-head" style={{ marginBottom: 12 }}>
               <div>
                 <h2 className="panel-title">Wafer map commonality</h2>
                 <p className="panel-meta">
-                  One map · selected fail bins across wafers in{' '}
-                  {(filters.flows.length ? filters.flows : ['SDS', 'SDT', 'SDE']).join(' / ')} ·
+                  Select map wafers by (1) overall fail % · (2) SDS/SDT/SDE · (3) bin list ·
                   color = how often the same (x,y) fails
+                  {summary.meta.mapWafers != null
+                    ? ` · map wafers ${fmt(summary.meta.mapWafers)} / ${fmt(summary.meta.filteredWafers)}`
+                    : ''}
                 </p>
               </div>
             </div>
+
+            <div
+              className="ba-kpi-row"
+              style={{
+                marginBottom: 14,
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              }}
+            >
+              <div className="panel panel-pad ba-fp-filter">
+                <div className="kpi-label">1) Wafer fail %</div>
+                <p className="ba-fp-hint">
+                  Overall fail % = 100 − yield · keep wafers ≥ ticked value (none = all)
+                </p>
+                <div className="ba-fp-checks ba-fp-checks-2">
+                  {MAP_FAIL_PCT_OPTS.map((pct) => {
+                    const checked = filters.mapFailPcts.includes(pct)
+                    return (
+                      <label key={pct} className="ba-fp-check">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const next = checked
+                              ? filters.mapFailPcts.filter((x) => x !== pct)
+                              : [...filters.mapFailPcts, pct].sort((a, b) => b - a)
+                            const updated = { ...filters, mapFailPcts: next }
+                            setFilters(updated)
+                            loadSummary(updated)
+                          }}
+                        />
+                        <span>{pct}%</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="panel panel-pad ba-fp-filter">
+                <div className="kpi-label">2) Probe flow</div>
+                <p className="ba-fp-hint">Same SDS / SDT / SDE ticks as above</p>
+                <div className="ba-fp-checks ba-fp-checks-2">
+                  {FLOW_OPTS.map((flow) => {
+                    const checked = filters.flows.includes(flow.id)
+                    return (
+                      <label key={flow.id} className="ba-fp-check">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const next = checked
+                              ? filters.flows.filter((x) => x !== flow.id)
+                              : [...filters.flows, flow.id]
+                            const updated = {
+                              ...filters,
+                              flows: next.length ? next : [...FLOW_OPTS.map((f) => f.id)],
+                            }
+                            setFilters(updated)
+                            loadSummary(updated)
+                          }}
+                        />
+                        <span>{flow.label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="panel panel-pad ba-fp-filter">
+                <div className="kpi-label">3) Fail bins</div>
+                <p className="ba-fp-hint">Uses Fallout bins selection (top fails if empty)</p>
+                <div className="ba-fp-checks" style={{ maxHeight: 120, overflowY: 'auto' }}>
+                  {catalog.slice(0, 24).map((b) => {
+                    const checked = selectedBins.includes(b.bin)
+                    return (
+                      <label key={b.bin} className="ba-fp-check">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const cur = filters.falloutBins.length
+                              ? filters.falloutBins
+                              : selectedBins
+                            const next = checked
+                              ? cur.filter((x) => x !== b.bin)
+                              : [...cur, b.bin].sort((a, c) => a - c)
+                            const updated = { ...filters, falloutBins: next }
+                            setFilters(updated)
+                            loadSummary(updated)
+                          }}
+                        />
+                        <span>
+                          {b.bin}
+                          <span className="ba-fp-sub"> {fmt(b.count)}</span>
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
             <CommonalityMap
               cells={summary.commonality?.cells || []}
               hotspots={summary.commonality?.hotspots || []}

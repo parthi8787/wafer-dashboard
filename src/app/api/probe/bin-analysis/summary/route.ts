@@ -3,7 +3,9 @@ import { isExcludedSuffixLot } from '@/lib/bin-analysis/types'
 import {
   buildProbeBinCommonality,
   buildProbeBinFallout,
+  filterWafersByFailPct,
   probeFailBinCatalog,
+  waferFailPct,
 } from '@/lib/probe/binAnalysis'
 import {
   ensureProbeLoaded,
@@ -82,8 +84,16 @@ export async function GET(req: Request) {
     }
 
     const fallout = buildProbeBinFallout(filtered, falloutBins)
+
+    // Map-only wafer fail% filter (overall 100−yield): 100 / 98 / 96 / 95
+    const mapFailPcts = parseList(
+      url.searchParams.get('mapFailPcts') || url.searchParams.get('failPcts'),
+    )
+      .map((s) => Number(s))
+      .filter((n) => Number.isFinite(n) && n > 0)
+    const mapWafers = filterWafersByFailPct(filtered, mapFailPcts)
     const commonality = buildProbeBinCommonality(
-      filtered,
+      mapWafers,
       getProbeDies,
       falloutBins,
     )
@@ -100,8 +110,11 @@ export async function GET(req: Request) {
         fileBytes: state.fileBytes,
         loadedAt: state.loadedAt,
         filteredWafers: filtered.length,
+        mapWafers: mapWafers.length,
         falloutBins,
         flows: flowsParam.length ? flowsParam : ['SDS', 'SDT', 'SDE'],
+        mapFailPcts,
+        mapFailPctMin: mapFailPcts.length ? Math.min(...mapFailPcts) : null,
       },
       filters: state.filters,
       kpis: {
@@ -115,7 +128,16 @@ export async function GET(req: Request) {
       falloutWeekly: fallout.weekly,
       falloutMonthly: fallout.monthly,
       commonality,
+      mapWaferPreview: mapWafers.slice(0, 40).map((w) => ({
+        id: w.id,
+        lotid: w.lotid,
+        wafscribe: w.wafscribe,
+        lcode: w.lcode,
+        dieCount: w.dieCount,
+        failPct: waferFailPct(w),
+      })),
     })
+
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : String(err) },

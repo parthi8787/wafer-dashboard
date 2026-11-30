@@ -33,11 +33,7 @@ type Summary = {
     lotids: string[]
     prgnms: string[]
     classBins: Array<{ value: number; label: string }>
-    testers: string[]
-    handlers: string[]
-    chambers: string[]
-    probers: string[]
-    testSites: string[]
+    tiuids: string[]
   }
   kpis: {
     lots: number
@@ -68,39 +64,7 @@ type Summary = {
   }>
   binsOverall: Array<{ bin: number; count: number }>
   hardware: {
-    tester: Array<{
-      key: string
-      dimension: string
-      tested: number
-      fails: number
-      failRate: number
-      topClassBin: string
-    }>
-    testSite: Array<{
-      key: string
-      dimension: string
-      tested: number
-      fails: number
-      failRate: number
-      topClassBin: string
-    }>
-    handler: Array<{
-      key: string
-      dimension: string
-      tested: number
-      fails: number
-      failRate: number
-      topClassBin: string
-    }>
-    chamber: Array<{
-      key: string
-      dimension: string
-      tested: number
-      fails: number
-      failRate: number
-      topClassBin: string
-    }>
-    prober: Array<{
+    tiuid: Array<{
       key: string
       dimension: string
       tested: number
@@ -145,10 +109,7 @@ type Filters = {
   dateTo: string
   lotids: string[]
   prgnm: string
-  tester: string
-  handler: string
-  chamber: string
-  prober: string
+  tiuid: string
 }
 
 const EMPTY: Filters = {
@@ -156,10 +117,7 @@ const EMPTY: Filters = {
   dateTo: '',
   lotids: [],
   prgnm: '',
-  tester: '',
-  handler: '',
-  chamber: '',
-  prober: '',
+  tiuid: '',
 }
 
 function fmt(n: number | null | undefined, digits = 0) {
@@ -185,39 +143,29 @@ export function BinAnalysisDashboard() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [filters, setFilters] = useState<Filters>(EMPTY)
   const [periodView, setPeriodView] = useState<'monthly' | 'weekly'>('monthly')
-  const [hwDim, setHwDim] = useState<
-    'tester' | 'testSite' | 'handler' | 'chamber' | 'prober'
-  >('tester')
   const [section, setSection] = useState<'actuals' | 'hw'>('actuals')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const loadSummary = useCallback(
-    async (next: Filters, dim = hwDim) => {
-      setLoading(true)
-      setError(null)
-      try {
-        const qs = new URLSearchParams()
-        if (next.dateFrom) qs.set('dateFrom', next.dateFrom)
-        if (next.dateTo) qs.set('dateTo', next.dateTo)
-        if (next.lotids.length) qs.set('lotids', next.lotids.join(','))
-        if (next.prgnm) qs.set('prgnm', next.prgnm)
-        if (next.tester) qs.set('tester', next.tester)
-        if (next.handler) qs.set('handler', next.handler)
-        if (next.chamber) qs.set('chamber', next.chamber)
-        if (next.prober) qs.set('prober', next.prober)
-        qs.set('hwDim', dim)
-        const data = await request<Summary>(`/api/bin-analysis/summary?${qs}`)
-        setSummary(data)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
-      } finally {
-        setLoading(false)
-      }
-    },
-    [hwDim],
-  )
+  const loadSummary = useCallback(async (next: Filters) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const qs = new URLSearchParams()
+      if (next.dateFrom) qs.set('dateFrom', next.dateFrom)
+      if (next.dateTo) qs.set('dateTo', next.dateTo)
+      if (next.lotids.length) qs.set('lotids', next.lotids.join(','))
+      if (next.prgnm) qs.set('prgnm', next.prgnm)
+      if (next.tiuid) qs.set('tiuid', next.tiuid)
+      const data = await request<Summary>(`/api/bin-analysis/summary?${qs}`)
+      setSummary(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     ;(async () => {
@@ -278,11 +226,6 @@ export function BinAnalysisDashboard() {
     }
   }
 
-  function changeHwDim(d: typeof hwDim) {
-    setHwDim(d)
-    loadSummary(filters, d)
-  }
-
   const weeklyCols = (summary?.weekly || []).map((r) => ({
     ...r,
     kind: 'week' as const,
@@ -296,8 +239,7 @@ export function BinAnalysisDashboard() {
             Bin<span>Analysis</span>
           </div>
           <p className="brand-sub">
-            Class data only · Yield / volume / TP Actuals · Bin pareto · HW ↔ bin
-            commonality
+            Class data only · Lots ending EN/CR excluded · HW parts via TIUID
           </p>
         </div>
         <AppNav />
@@ -382,13 +324,13 @@ export function BinAnalysisDashboard() {
           </select>
         </label>
         <label className="probe-field">
-          <span>Tester</span>
+          <span>TIUID</span>
           <select
-            value={filters.tester}
-            onChange={(e) => setFilters((f) => ({ ...f, tester: e.target.value }))}
+            value={filters.tiuid}
+            onChange={(e) => setFilters((f) => ({ ...f, tiuid: e.target.value }))}
           >
             <option value="">All</option>
-            {(summary?.filters.testers || []).map((t) => (
+            {(summary?.filters.tiuids || []).map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -534,33 +476,21 @@ export function BinAnalysisDashboard() {
               <div>
                 <h2 className="panel-title">HW ↔ bin commonality</h2>
                 <p className="panel-meta">
-                  Which hardware keys share elevated rates of the same class fail bins
+                  TIUID hardware parts that share elevated rates of the same class fail bins
                 </p>
               </div>
             </div>
-            <HwBinCommonalityPanel
-              data={summary.hwBinCommonality}
-              dimension={hwDim}
-              onDimension={changeHwDim}
-            />
+            <HwBinCommonalityPanel data={summary.hwBinCommonality} />
           </section>
 
           <section className="panel panel-pad">
             <div className="section-head">
               <div>
                 <h2 className="panel-title">Hardware fail rates</h2>
-                <p className="panel-meta">Overall fail % by tester / site / handler / chamber / prober</p>
+                <p className="panel-meta">Overall fail % by TIUID (hardware part)</p>
               </div>
             </div>
-            <HardwarePanel
-              tester={summary.hardware.tester}
-              testSite={summary.hardware.testSite}
-              handler={summary.hardware.handler}
-              chamber={summary.hardware.chamber}
-              prober={summary.hardware.prober}
-              dimension={hwDim}
-              onDimension={changeHwDim}
-            />
+            <HardwarePanel rows={summary.hardware.tiuid || []} label="TIUID" />
           </section>
         </>
       )}
@@ -574,10 +504,10 @@ export function BinAnalysisDashboard() {
           <code className="mono">C:\Users\…\wafer-dashboard\data\bin-analysis</code>), then
           pick them from the dropdown. Columns:{' '}
           <code className="mono">
-            lotid, prgnm, class_bin, class_bin_name, tester_id, test_site, handler_id, chamber,
-            prober_id, tested_at
+            lotid, prgnm, class_bin, class_bin_name, tiuid, tested_at
           </code>
-          . Pass bin = 1.
+          . Pass bin = 1. Lots ending with <code className="mono">EN</code> or{' '}
+          <code className="mono">CR</code> are excluded from the lot list and all analysis.
         </p>
       </section>
     </div>

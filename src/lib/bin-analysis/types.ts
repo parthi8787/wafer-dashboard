@@ -5,6 +5,8 @@ export interface ClassUnitRow {
   prgnm: string
   classBin: number
   classBinName: string
+  /** Hardware part id (CSV column `tiuid`). */
+  tiuid: string
   testerId: string
   testSite: number
   handlerId: string
@@ -19,11 +21,7 @@ export interface BinAnalysisFiltersMeta {
   lotids: string[]
   prgnms: string[]
   classBins: Array<{ value: number; label: string }>
-  testers: string[]
-  handlers: string[]
-  chambers: string[]
-  probers: string[]
-  testSites: string[]
+  tiuids: string[]
 }
 
 export interface BinAnalysisSnapshot {
@@ -36,4 +34,10 @@ export interface BinAnalysisSnapshot {
   fileBytes: number
   filters: BinAnalysisFiltersMeta
   units: ClassUnitRow[]
+}
+
+/** Production lot picker / analysis exclude engineering (EN) and customer-return (CR) lots. */
+export function isExcludedLot(lotid: string): boolean {
+  const u = lotid.trim().toUpperCase()
+  return u.endsWith('EN') || u.endsWith('CR')
 }

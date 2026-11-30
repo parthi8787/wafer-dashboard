@@ -6,6 +6,7 @@ import type {
   BinAnalysisSnapshot,
   ClassUnitRow,
 } from './types'
+import { isExcludedLot } from './types'
 
 const DEFAULT_REL = 'data/bin-analysis/class-units.csv'
 
@@ -68,6 +69,16 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
   const endDay = dayFromTimestamp(testedAt) || dayFromTimestamp(str(raw.end_day ?? raw.endDay))
   if (!endDay) return null
 
+  const testerId = str(raw.tester_id ?? raw.testerId ?? raw.tester) || '—'
+  const handlerId = str(raw.handler_id ?? raw.handlerId ?? raw.handler) || '—'
+  const chamber = str(raw.chamber) || '—'
+  const proberId = str(raw.prober_id ?? raw.proberId ?? raw.prober) || '—'
+  const tiuid =
+    str(raw.tiuid ?? raw.TIUID ?? raw.hw_part ?? raw.hwPart) ||
+    // Fallback for older sample CSVs without tiuid
+    [testerId, handlerId, chamber, proberId].filter((x) => x && x !== '—').join('/') ||
+    '—'
+
   return {
     lotid: str(raw.lotid ?? raw.lot_id ?? raw.lot) || 'UNKNOWN',
     prgnm: str(
@@ -76,11 +87,12 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
     classBin,
     classBinName:
       str(raw.class_bin_name ?? raw.classBinName ?? raw.bin_name) || `BIN_${classBin}`,
-    testerId: str(raw.tester_id ?? raw.testerId ?? raw.tester) || '—',
+    tiuid,
+    testerId,
     testSite: num(raw.test_site ?? raw.testSite ?? raw.site) ?? 0,
-    handlerId: str(raw.handler_id ?? raw.handlerId ?? raw.handler) || '—',
-    chamber: str(raw.chamber) || '—',
-    proberId: str(raw.prober_id ?? raw.proberId ?? raw.prober) || '—',
+    handlerId,
+    chamber,
+    proberId,
     testedAt,
     endDay,
   }
@@ -90,21 +102,14 @@ function buildFilters(units: ClassUnitRow[]): BinAnalysisFiltersMeta {
   const lotids = new Set<string>()
   const prgnms = new Set<string>()
   const classMap = new Map<number, string>()
-  const testers = new Set<string>()
-  const handlers = new Set<string>()
-  const chambers = new Set<string>()
-  const probers = new Set<string>()
-  const testSites = new Set<string>()
+  const tiuids = new Set<string>()
 
   for (const u of units) {
+    if (isExcludedLot(u.lotid)) continue
     lotids.add(u.lotid)
     if (u.prgnm) prgnms.add(u.prgnm)
     classMap.set(u.classBin, u.classBinName)
-    testers.add(u.testerId)
-    handlers.add(u.handlerId)
-    chambers.add(u.chamber)
-    probers.add(u.proberId)
-    if (u.testSite) testSites.add(String(u.testSite))
+    if (u.tiuid && u.tiuid !== '—') tiuids.add(u.tiuid)
   }
 
   return {
@@ -113,11 +118,7 @@ function buildFilters(units: ClassUnitRow[]): BinAnalysisFiltersMeta {
     classBins: [...classMap.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([value, label]) => ({ value, label: `${value} · ${label}` })),
-    testers: [...testers].sort(),
-    handlers: [...handlers].sort(),
-    chambers: [...chambers].sort(),
-    probers: [...probers].sort(),
-    testSites: [...testSites].sort((a, b) => Number(a) - Number(b)),
+    tiuids: [...tiuids].sort(),
   }
 }
 
@@ -134,11 +135,7 @@ class BinAnalysisStore {
       lotids: [],
       prgnms: [],
       classBins: [],
-      testers: [],
-      handlers: [],
-      chambers: [],
-      probers: [],
-      testSites: [],
+      tiuids: [],
     },
     units: [],
   }

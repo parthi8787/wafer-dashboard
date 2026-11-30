@@ -5,7 +5,7 @@ import {
   hwBinCommonality,
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
-import type { ClassUnitRow } from '@/lib/bin-analysis/types'
+import { isExcludedLot, type ClassUnitRow } from '@/lib/bin-analysis/types'
 
 export const runtime = 'nodejs'
 
@@ -20,22 +20,16 @@ function parseList(raw: string | null) {
 function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const lotids = new Set(parseList(params.get('lotids')))
   const prgnm = params.get('prgnm') || ''
-  const tester = params.get('tester') || ''
-  const handler = params.get('handler') || ''
-  const chamber = params.get('chamber') || ''
-  const prober = params.get('prober') || ''
-  const testSite = params.get('testSite') || ''
+  const tiuid = params.get('tiuid') || ''
   const dateFrom = params.get('dateFrom') || ''
   const dateTo = params.get('dateTo') || ''
 
   return units.filter((u) => {
+    // Always drop engineering / customer-return lots from analysis + selection scope
+    if (isExcludedLot(u.lotid)) return false
     if (lotids.size && !lotids.has(u.lotid)) return false
     if (prgnm && u.prgnm !== prgnm) return false
-    if (tester && u.testerId !== tester) return false
-    if (handler && u.handlerId !== handler) return false
-    if (chamber && u.chamber !== chamber) return false
-    if (prober && u.proberId !== prober) return false
-    if (testSite && String(u.testSite) !== testSite) return false
+    if (tiuid && u.tiuid !== tiuid) return false
     if (dateFrom && u.endDay < dateFrom) return false
     if (dateTo && u.endDay > dateTo) return false
     return true
@@ -52,16 +46,6 @@ export async function GET(req: Request) {
 
     const url = new URL(req.url)
     const filtered = filterUnits(snap.units, url.searchParams)
-    const hwDimRaw = url.searchParams.get('hwDim') || 'tester'
-    const hwDimMap = {
-      tester: 'testerId',
-      testSite: 'testSite',
-      handler: 'handlerId',
-      chamber: 'chamber',
-      prober: 'proberId',
-    } as const
-    const hwDim =
-      hwDimMap[hwDimRaw as keyof typeof hwDimMap] || ('testerId' as const)
 
     const lots = new Set(filtered.map((u) => u.lotid))
     const programs = new Set(filtered.map((u) => u.prgnm).filter(Boolean))
@@ -95,13 +79,9 @@ export async function GET(req: Request) {
       binParetoMonthly: periods.binParetoMonthly,
       binsOverall: periods.binsOverall,
       hardware: {
-        tester: hardwareAnalysis(filtered, 'testerId'),
-        testSite: hardwareAnalysis(filtered, 'testSite'),
-        handler: hardwareAnalysis(filtered, 'handlerId'),
-        chamber: hardwareAnalysis(filtered, 'chamber'),
-        prober: hardwareAnalysis(filtered, 'proberId'),
+        tiuid: hardwareAnalysis(filtered, 'tiuid'),
       },
-      hwBinCommonality: hwBinCommonality(filtered, hwDim, 8),
+      hwBinCommonality: hwBinCommonality(filtered, 'tiuid', 8),
     })
   } catch (err) {
     return NextResponse.json(

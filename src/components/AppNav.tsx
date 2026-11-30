@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation'
 const LINKS = [
   { href: '/', label: 'Class Yield' },
   { href: '/probe', label: 'Sort Yield' },
-  { href: '/bins', label: 'Bin Analysis' },
+  { href: '/bins', label: 'Class Bin Analysis' },
+  { href: '/sort-bins', label: 'Sort Bin Analysis' },
 ] as const
 
 export function AppNav() {

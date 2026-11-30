@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Wafer Dashboard — Class Yield · Sort Yield · Bin Analysis',
+  title: 'Wafer Dashboard — Class Yield · Sort Yield · Class/Sort Bin Analysis',
   description:
-    'SDS/SDT/SDE probe Actuals plus Class/GDR wafer-map commonality and hardware analysis',
+    'Class and Sort yield plus Class/Sort bin analysis with SDS/SDT/SDE wafer-map commonality',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

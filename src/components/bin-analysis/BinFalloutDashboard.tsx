@@ -226,10 +226,10 @@ export function BinFalloutDashboard() {
       <header className="topbar">
         <div className="brand-block">
           <div className="brand">
-            Bin<span>Analysis</span>
+            Class<span>Bin Analysis</span>
           </div>
           <p className="brand-sub">
-            Fail-bin fallout · weekly / monthly · FP family · Lots must start with M
+            Class fail-bin fallout · E400G · FP family · Lots must start with M
           </p>
         </div>
         <AppNav />

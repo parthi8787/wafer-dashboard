@@ -50,6 +50,13 @@ type Summary = {
   binsFailOverall?: BinOpt[]
   falloutWeekly: FalloutPeriodPoint[]
   falloutMonthly: FalloutPeriodPoint[]
+  e400gEdcVerifyWeekly?: E400gEdcPoint[]
+  e400gEdcVerifyMonthly?: E400gEdcPoint[]
+  e400gEdcVerifyTotals?: E400gEdcPoint
+  e400gEdcFabricConfigWeekly?: E400gEdcPoint[]
+  e400gEdcFabricConfigMonthly?: E400gEdcPoint[]
+  e400gEdcFabricConfigTotals?: E400gEdcPoint
+  /** @deprecated aliases → Verify */
   e400gEdcWeekly?: E400gEdcPoint[]
   e400gEdcMonthly?: E400gEdcPoint[]
   e400gEdcTotals?: E400gEdcPoint
@@ -207,6 +214,12 @@ export function BinFalloutDashboard() {
     filters.falloutBins.length > 0
       ? filters.falloutBins
       : summary?.meta.falloutBins || []
+  const verifyTotals = summary?.e400gEdcVerifyTotals || summary?.e400gEdcTotals
+  const fabricTotals = summary?.e400gEdcFabricConfigTotals
+  const verifyWeekly =
+    summary?.e400gEdcVerifyWeekly || summary?.e400gEdcWeekly || []
+  const verifyMonthly =
+    summary?.e400gEdcVerifyMonthly || summary?.e400gEdcMonthly || []
 
   return (
     <div className="app-shell">
@@ -472,24 +485,53 @@ export function BinFalloutDashboard() {
           <section style={{ marginTop: 20 }}>
             <div className="section-head" style={{ marginBottom: 10 }}>
               <div>
-                <h2 className="panel-title">E400G EDC fallouts for FP88</h2>
+                <h2 className="panel-title">E400G EDC Verify fail</h2>
                 <p className="panel-meta">
-                  Locked to FP88 · fail counter from <code className="mono">tfail</code> containing{' '}
+                  Locked to FP88 · <code className="mono">tfail</code>{' '}
                   <code className="mono">54870700</code> · qty + fallout %
-                  {summary.e400gEdcTotals
-                    ? ` · total ${summary.e400gEdcTotals.qty.toLocaleString()} / ${summary.e400gEdcTotals.volume.toLocaleString()} (${summary.e400gEdcTotals.falloutPct.toFixed(2)}%)`
+                  {verifyTotals
+                    ? ` · total ${verifyTotals.qty.toLocaleString()} / ${verifyTotals.volume.toLocaleString()} (${verifyTotals.falloutPct.toFixed(2)}%)`
                     : ''}
                 </p>
               </div>
             </div>
             <div className="probe-grid-2">
               <E400gEdcFalloutChart
-                data={summary.e400gEdcWeekly || []}
-                title="E400G EDC fallouts for FP88 — weekly"
+                data={verifyWeekly}
+                title="E400G EDC Verify fail — weekly"
+                tfailCode="54870700"
               />
               <E400gEdcFalloutChart
-                data={summary.e400gEdcMonthly || []}
-                title="E400G EDC fallouts for FP88 — monthly"
+                data={verifyMonthly}
+                title="E400G EDC Verify fail — monthly"
+                tfailCode="54870700"
+              />
+            </div>
+          </section>
+
+          <section style={{ marginTop: 20 }}>
+            <div className="section-head" style={{ marginBottom: 10 }}>
+              <div>
+                <h2 className="panel-title">E400G EDC Fabric Config fail</h2>
+                <p className="panel-meta">
+                  Locked to FP88 · <code className="mono">tfail</code>{' '}
+                  <code className="mono">54870344</code> · qty + fallout %
+                  {fabricTotals
+                    ? ` · total ${fabricTotals.qty.toLocaleString()} / ${fabricTotals.volume.toLocaleString()} (${fabricTotals.falloutPct.toFixed(2)}%)`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="probe-grid-2">
+              <E400gEdcFalloutChart
+                data={summary.e400gEdcFabricConfigWeekly || []}
+                title="E400G EDC Fabric Config fail — weekly"
+                tfailCode="54870344"
+              />
+              <E400gEdcFalloutChart
+                data={summary.e400gEdcFabricConfigMonthly || []}
+                title="E400G EDC Fabric Config fail — monthly"
+                tfailCode="54870344"
               />
             </div>
           </section>

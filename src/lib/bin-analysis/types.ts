@@ -15,16 +15,23 @@ export interface ClassUnitRow {
   /** YYYY-MM-DD derived from testedAt */
   endDay: string
   /**
-   * True when CSV `tfail` contains fail code 54870700 (E400G EDC).
-   * Full tfail payload is not retained after parse.
+   * tfail code flags (full tfail payload is not retained after parse).
+   * - verify: 54870700 — E400G EDC Verify fail
+   * - fabricConfig: 54870344 — E400G EDC Fabric Config fail
    */
-  hasE400gEdcFail: boolean
+  hasE400gEdcVerifyFail: boolean
+  hasE400gEdcFabricConfigFail: boolean
 }
 
-/** Fail code inside tfail array for E400G EDC fallout charts. */
-export const E400G_EDC_TFAIL_CODE = '54870700'
+/** E400G EDC Verify fail — tfail code. */
+export const E400G_EDC_VERIFY_TFAIL_CODE = '54870700'
+/** E400G EDC Fabric Config fail — tfail code. */
+export const E400G_EDC_FABRIC_CONFIG_TFAIL_CODE = '54870344'
 
-/** Whole-token match so 54870700 does not hit 154870700 / 548707001. */
+/** @deprecated use E400G_EDC_VERIFY_TFAIL_CODE */
+export const E400G_EDC_TFAIL_CODE = E400G_EDC_VERIFY_TFAIL_CODE
+
+/** Whole-token match so codes do not hit longer numbers. */
 export function tfailHasCode(tfailRaw: unknown, code: string): boolean {
   if (tfailRaw == null || tfailRaw === '') return false
   const text = String(tfailRaw)

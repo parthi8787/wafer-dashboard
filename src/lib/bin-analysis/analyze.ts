@@ -257,12 +257,21 @@ export type TokenFalloutPeriod = {
   falloutPct: number
 }
 
+export type E400gEdcFailKind = 'verify' | 'fabricConfig'
+
+function unitHasE400gEdcFail(u: ClassUnitRow, kind: E400gEdcFailKind): boolean {
+  return kind === 'fabricConfig'
+    ? u.hasE400gEdcFabricConfigFail
+    : u.hasE400gEdcVerifyFail
+}
+
 /**
- * E400G EDC fallouts (tfail code 54870700) for FP88 only.
- * Weekly + monthly qty and fallout %.
+ * E400G EDC fallouts for FP88 only (weekly / monthly qty + fallout %).
+ * kind: verify (54870700) or fabricConfig (54870344).
  */
 export function buildE400gEdcFallout(
   units: ClassUnitRow[],
+  kind: E400gEdcFailKind = 'verify',
 ): { weekly: TokenFalloutPeriod[]; monthly: TokenFalloutPeriod[]; totals: TokenFalloutPeriod } {
   const fp88 = units.filter((u) => programMatchesFpFamily(u.prgnm, 'FP88'))
   const byWeek = new Map<string, { key: string; label: string; volume: number; qty: number }>()
@@ -277,7 +286,7 @@ export function buildE400gEdcFallout(
     if (!map.has(key)) map.set(key, { key, label, volume: 0, qty: 0 })
     const agg = map.get(key)!
     agg.volume += 1
-    if (u.hasE400gEdcFail) agg.qty += 1
+    if (unitHasE400gEdcFail(u, kind)) agg.qty += 1
   }
 
   for (const u of fp88) {
@@ -302,7 +311,7 @@ export function buildE400gEdcFallout(
   }
 
   const volume = fp88.length
-  const qty = fp88.filter((u) => u.hasE400gEdcFail).length
+  const qty = fp88.filter((u) => unitHasE400gEdcFail(u, kind)).length
   return {
     weekly: finalize(byWeek),
     monthly: finalize(byMonth),

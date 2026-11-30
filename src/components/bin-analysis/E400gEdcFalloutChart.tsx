@@ -33,15 +33,18 @@ export type E400gEdcPoint = {
   falloutPct: number
 }
 
-/** Qty bars + fallout % line for E400G EDC (tfail 54870700) on FP88. */
+/** Qty bars + fallout % line for an E400G EDC tfail code on FP88. */
 export function E400gEdcFalloutChart({
   data,
   title,
   subtitle,
+  tfailCode,
 }: {
   data: E400gEdcPoint[]
   title: string
   subtitle?: string
+  /** Shown in default subtitle when provided. */
+  tfailCode?: string
 }) {
   if (!data.length) {
     return (
@@ -52,13 +55,14 @@ export function E400gEdcFalloutChart({
     )
   }
 
+  const defaultSub = tfailCode
+    ? `FP88 only · qty = units with tfail code ${tfailCode} · fallout % = qty ÷ FP88 volume`
+    : 'FP88 only · qty + fallout % = qty ÷ FP88 volume'
+
   return (
     <div className="panel panel-pad">
       <h2 className="panel-title">{title}</h2>
-      <p className="panel-sub">
-        {subtitle ||
-          'FP88 only · qty = units with tfail code 54870700 · fallout % = qty ÷ FP88 volume'}
-      </p>
+      <p className="panel-sub">{subtitle || defaultSub}</p>
       <div className="probe-chart">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 24, right: 16, left: 0, bottom: 0 }}>

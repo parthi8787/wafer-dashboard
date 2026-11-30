@@ -7,7 +7,8 @@ import type {
   ClassUnitRow,
 } from './types'
 import {
-  E400G_EDC_TFAIL_CODE,
+  E400G_EDC_FABRIC_CONFIG_TFAIL_CODE,
+  E400G_EDC_VERIFY_TFAIL_CODE,
   isExcludedLot,
   tfailHasCode,
 } from './types'
@@ -95,9 +96,11 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
 
   const tiuid = str(raw.tiuid ?? raw.TIUID ?? raw.hw_part ?? raw.hwPart)
   const siteId = str(raw.siteid ?? raw.siteId ?? raw.site_id ?? raw.tester)
-  const hasE400gEdcFail = tfailHasCode(
-    raw.tfail ?? raw.TFAIL,
-    E400G_EDC_TFAIL_CODE,
+  const tfailRaw = raw.tfail ?? raw.TFAIL
+  const hasE400gEdcVerifyFail = tfailHasCode(tfailRaw, E400G_EDC_VERIFY_TFAIL_CODE)
+  const hasE400gEdcFabricConfigFail = tfailHasCode(
+    tfailRaw,
+    E400G_EDC_FABRIC_CONFIG_TFAIL_CODE,
   )
 
   return {
@@ -114,7 +117,8 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
     siteId: siteId || '—',
     testedAt,
     endDay,
-    hasE400gEdcFail,
+    hasE400gEdcVerifyFail,
+    hasE400gEdcFabricConfigFail,
   }
 }
 

@@ -209,7 +209,7 @@ export function BinFalloutDashboard() {
             Bin<span>Analysis</span>
           </div>
           <p className="brand-sub">
-            Fail-bin fallout · weekly / monthly · FP family · Lots ending EN/CR excluded
+            Fail-bin fallout · weekly / monthly · FP family · Lots must start with M
           </p>
         </div>
         <AppNav />
@@ -250,7 +250,7 @@ export function BinFalloutDashboard() {
             ? `${fmt(config.rowCount)} rows · ${fmt((config.fileBytes || 0) / 1024, 1)} KB`
             : 'Not loaded'}
           {summary?.meta.excludedLotCount
-            ? ` · excluded ${summary.meta.excludedLotCount} EN/CR lot(s)`
+            ? ` · excluded ${summary.meta.excludedLotCount} non-M/EN/CR lot(s)`
             : ''}
         </div>
       </section>

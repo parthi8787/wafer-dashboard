@@ -1,29 +1,53 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0"
 
 echo.
-echo === Wafer Dashboard: pull main + build + start ===
+echo === Wafer Dashboard: LATEST (main) ===
+echo This pulls origin/main, rebuilds, then opens http://localhost:5173
+echo (Do NOT use run-v0.0.bat — that opens the frozen old Version 0.0.)
 echo.
 
-REM Always latest main (do not use run-v0.0.bat for new work)
+REM --- always switch to latest main ---
 git fetch origin main
-git checkout main
 if errorlevel 1 goto :fail
+
+git checkout main
+if errorlevel 1 (
+  echo.
+  echo Could not checkout main. If you have local edits blocking checkout, commit/stash them first.
+  goto :fail
+)
+
 git pull origin main
 if errorlevel 1 goto :fail
 
 echo.
+echo On branch:
+git branch --show-current
+echo Latest commit:
+git log -1 --oneline
+echo.
+
+REM --- stop any old server still bound to 5173 ---
+for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":5173 .*LISTENING"') do (
+  echo Stopping old process on port 5173 ^(PID %%P^)...
+  taskkill /F /PID %%P >nul 2>&1
+)
+
+echo.
+echo Building latest dashboard...
 call npm run build
 if errorlevel 1 goto :fail
 
 echo.
-echo Starting server on http://localhost:5173
+echo Starting LATEST server on http://localhost:5173
 echo Browser will open in a few seconds...
 echo Press Ctrl+C to stop the server.
 echo.
 
-start /b cmd /c "timeout /t 4 /nobreak >nul & start http://localhost:5173"
+REM Open after short delay; cache-bust query so Chrome does not show a stale tab
+start /b cmd /c "timeout /t 5 /nobreak >nul & start \"\" \"http://localhost:5173/?v=%RANDOM%\""
 
 call npm start
 goto :eof

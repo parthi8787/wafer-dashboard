@@ -1,31 +1,29 @@
-export interface ClassDieRow {
+/** One class-test unit/die row (not wafer-map oriented). */
+export interface ClassUnitRow {
   lotid: string
-  wafscribe: string
-  dieX: number
-  dieY: number
-  stage: string
+  /** Test program name (TP). */
+  prgnm: string
   classBin: number
   classBinName: string
-  gdrBin: number
-  gdrBinName: string
-  gdrFail: boolean
   testerId: string
   testSite: number
   handlerId: string
   chamber: string
   proberId: string
   testedAt: string
+  /** YYYY-MM-DD derived from testedAt */
+  endDay: string
 }
 
 export interface BinAnalysisFiltersMeta {
   lotids: string[]
-  wafscribes: string[]
+  prgnms: string[]
   classBins: Array<{ value: number; label: string }>
-  gdrBins: Array<{ value: number; label: string }>
   testers: string[]
   handlers: string[]
   chambers: string[]
   probers: string[]
+  testSites: string[]
 }
 
 export interface BinAnalysisSnapshot {
@@ -37,5 +35,5 @@ export interface BinAnalysisSnapshot {
   rowCount: number
   fileBytes: number
   filters: BinAnalysisFiltersMeta
-  dies: ClassDieRow[]
+  units: ClassUnitRow[]
 }

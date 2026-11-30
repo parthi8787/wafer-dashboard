@@ -3,12 +3,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppNav } from '@/components/AppNav'
 import { SampleBanner } from '@/components/SampleBanner'
-import { ClassGdrPanel } from '@/components/bin-analysis/ClassGdrPanel'
-import { CommonalityMap } from '@/components/bin-analysis/CommonalityMap'
+import { HwBinCommonalityPanel } from '@/components/bin-analysis/HwBinCommonalityPanel'
 import { HardwarePanel } from '@/components/bin-analysis/HardwarePanel'
+import { ActualSummaryTable } from '@/components/probe/ActualSummaryTable'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
+import { BinParetoChart, YieldTrendChart } from '@/components/probe/ProbeCharts'
 
-const DEFAULT_PATH = 'data/bin-analysis/class-gdr-dies.csv'
+const DEFAULT_PATH = 'data/bin-analysis/class-units.csv'
+
+type PeriodRow = {
+  key: string
+  label: string
+  wafers: number
+  dies: number
+  yieldPct: number
+  avgTtime: number
+  tpName?: string
+}
 
 type Summary = {
   meta: {
@@ -20,65 +31,42 @@ type Summary = {
   }
   filters: {
     lotids: string[]
-    wafscribes: string[]
+    prgnms: string[]
     classBins: Array<{ value: number; label: string }>
-    gdrBins: Array<{ value: number; label: string }>
     testers: string[]
     handlers: string[]
     chambers: string[]
     probers: string[]
+    testSites: string[]
   }
   kpis: {
     lots: number
-    wafers: number
+    programs: number
+    volume: number
+    yieldPct: number
+    dateMin: string | null
+    dateMax: string | null
+  }
+  weekly: PeriodRow[]
+  monthly: PeriodRow[]
+  actualColumns: Array<PeriodRow & { kind: 'month' | 'quarter' }>
+  binParetoWeekly: Array<{
+    key: string
+    label: string
     dies: number
-    classYieldPct: number
-    gdrFailDies: number
-    gdrFailPct: number
-  }
-  commonality: {
-    waferCount: number
-    maxFail: number
-    cells: Array<{
-      x: number
-      y: number
-      failCount: number
-      waferCount: number
-      rate: number
-    }>
-    hotspots: Array<{
-      x: number
-      y: number
-      failCount: number
-      waferCount: number
-      rate: number
-    }>
-  }
-  classPareto: Array<{ bin: number; name: string; count: number; pct: number }>
-  gdrPareto: Array<{ bin: number; name: string; count: number; pct: number }>
-  correlation: {
-    selectedClassBin: number | null
-    correlations: Array<{
-      classBin: number
-      classBinName: string
-      gdrBin: number
-      gdrBinName: string
-      count: number
-      pctOfClass: number
-    }>
-    mapDies: Array<{
-      x: number
-      y: number
-      classBin: number
-      classBinName: string
-      gdrBin: number
-      gdrBinName: string
-      gdrFail: boolean
-      wafscribe: string
-    }>
-    classCount: number
-    gdrFailCount: number
-  }
+    yieldDenom: number
+    pass: number
+    bins: Array<{ bin: number; count: number }>
+  }>
+  binParetoMonthly: Array<{
+    key: string
+    label: string
+    dies: number
+    yieldDenom: number
+    pass: number
+    bins: Array<{ bin: number; count: number }>
+  }>
+  binsOverall: Array<{ bin: number; count: number }>
   hardware: {
     tester: Array<{
       key: string
@@ -121,6 +109,24 @@ type Summary = {
       topClassBin: string
     }>
   }
+  hwBinCommonality: {
+    dimension: string
+    topBins: Array<{ bin: number; name: string }>
+    rows: Array<{
+      hwKey: string
+      tested: number
+      failRate: number
+      bins: Record<string, { count: number; rate: number }>
+    }>
+    hotAssociations: Array<{
+      hwKey: string
+      bin: number
+      binName: string
+      count: number
+      tested: number
+      rate: number
+    }>
+  }
 }
 
 type CsvFileOption = { value: string; label: string; bytes: number }
@@ -135,23 +141,25 @@ type Config = {
 }
 
 type Filters = {
+  dateFrom: string
+  dateTo: string
   lotids: string[]
+  prgnm: string
   tester: string
   handler: string
   chamber: string
   prober: string
-  commonalityBin: string
-  classBin: string
 }
 
 const EMPTY: Filters = {
+  dateFrom: '',
+  dateTo: '',
   lotids: [],
+  prgnm: '',
   tester: '',
   handler: '',
   chamber: '',
   prober: '',
-  commonalityBin: '',
-  classBin: '',
 }
 
 function fmt(n: number | null | undefined, digits = 0) {
@@ -176,35 +184,40 @@ export function BinAnalysisDashboard() {
   const [config, setConfig] = useState<Config | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [filters, setFilters] = useState<Filters>(EMPTY)
-  const [tab, setTab] = useState<'commonality' | 'class-gdr' | 'hardware'>('commonality')
+  const [periodView, setPeriodView] = useState<'monthly' | 'weekly'>('monthly')
   const [hwDim, setHwDim] = useState<
     'tester' | 'testSite' | 'handler' | 'chamber' | 'prober'
   >('tester')
+  const [section, setSection] = useState<'actuals' | 'hw'>('actuals')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const loadSummary = useCallback(async (next: Filters) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const qs = new URLSearchParams()
-      if (next.lotids.length) qs.set('lotids', next.lotids.join(','))
-      if (next.tester) qs.set('tester', next.tester)
-      if (next.handler) qs.set('handler', next.handler)
-      if (next.chamber) qs.set('chamber', next.chamber)
-      if (next.prober) qs.set('prober', next.prober)
-      if (next.commonalityBin) qs.set('commonalityBin', next.commonalityBin)
-      if (next.classBin) qs.set('classBin', next.classBin)
-      const suffix = qs.toString() ? `?${qs}` : ''
-      const data = await request<Summary>(`/api/bin-analysis/summary${suffix}`)
-      setSummary(data)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const loadSummary = useCallback(
+    async (next: Filters, dim = hwDim) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const qs = new URLSearchParams()
+        if (next.dateFrom) qs.set('dateFrom', next.dateFrom)
+        if (next.dateTo) qs.set('dateTo', next.dateTo)
+        if (next.lotids.length) qs.set('lotids', next.lotids.join(','))
+        if (next.prgnm) qs.set('prgnm', next.prgnm)
+        if (next.tester) qs.set('tester', next.tester)
+        if (next.handler) qs.set('handler', next.handler)
+        if (next.chamber) qs.set('chamber', next.chamber)
+        if (next.prober) qs.set('prober', next.prober)
+        qs.set('hwDim', dim)
+        const data = await request<Summary>(`/api/bin-analysis/summary?${qs}`)
+        setSummary(data)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [hwDim],
+  )
 
   useEffect(() => {
     ;(async () => {
@@ -212,20 +225,23 @@ export function BinAnalysisDashboard() {
         const cfg = await request<Config>('/api/bin-analysis/config')
         setConfig(cfg)
         const files = cfg.availableFiles || []
-        const match = files.find(
-          (f) =>
-            cfg.csvPath?.endsWith(`/${f.label}`) ||
-            cfg.csvPath?.endsWith(f.value) ||
-            cfg.csvPath?.includes(`/${f.value}`),
-        )
-        setPathInput(match?.value || files[0]?.value || DEFAULT_PATH)
+        const prefer =
+          files.find((f) => f.label === 'class-units.csv') ||
+          files.find(
+            (f) =>
+              cfg.csvPath?.endsWith(`/${f.label}`) ||
+              cfg.csvPath?.endsWith(f.value) ||
+              cfg.csvPath?.includes(`/${f.value}`),
+          )
+        setPathInput(prefer?.value || files[0]?.value || DEFAULT_PATH)
         await loadSummary(EMPTY)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
         setLoading(false)
       }
     })()
-  }, [loadSummary])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function onLoadPath() {
     setBusy(true)
@@ -262,11 +278,15 @@ export function BinAnalysisDashboard() {
     }
   }
 
-  function setClassBin(bin: number | null) {
-    const next = { ...filters, classBin: bin == null ? '' : String(bin) }
-    setFilters(next)
-    loadSummary(next)
+  function changeHwDim(d: typeof hwDim) {
+    setHwDim(d)
+    loadSummary(filters, d)
   }
+
+  const weeklyCols = (summary?.weekly || []).map((r) => ({
+    ...r,
+    kind: 'week' as const,
+  }))
 
   return (
     <div className="app-shell">
@@ -276,8 +296,8 @@ export function BinAnalysisDashboard() {
             Bin<span>Analysis</span>
           </div>
           <p className="brand-sub">
-            Wafer-map commonality · Class → GDR fail correlation · Class hardware
-            analysis
+            Class data only · Yield / volume / TP Actuals · Bin pareto · HW ↔ bin
+            commonality
           </p>
         </div>
         <AppNav />
@@ -287,7 +307,7 @@ export function BinAnalysisDashboard() {
 
       <section className="panel panel-pad probe-path-bar">
         <label className="probe-field">
-          <span>Class / GDR CSV file</span>
+          <span>Class CSV (data/bin-analysis)</span>
           <select
             value={pathInput}
             onChange={(e) => setPathInput(e.target.value)}
@@ -295,7 +315,7 @@ export function BinAnalysisDashboard() {
           >
             {(config?.availableFiles?.length
               ? config.availableFiles
-              : [{ value: DEFAULT_PATH, label: 'class-gdr-dies.csv', bytes: 0 }]
+              : [{ value: DEFAULT_PATH, label: 'class-units.csv', bytes: 0 }]
             ).map((f) => (
               <option key={f.value} value={f.value}>
                 {f.label}
@@ -326,11 +346,41 @@ export function BinAnalysisDashboard() {
           loadSummary(filters)
         }}
       >
+        <label className="probe-field">
+          <span>From</span>
+          <input
+            type="date"
+            value={filters.dateFrom}
+            onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))}
+          />
+        </label>
+        <label className="probe-field">
+          <span>To</span>
+          <input
+            type="date"
+            value={filters.dateTo}
+            onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))}
+          />
+        </label>
         <LotMultiSelect
           options={summary?.filters.lotids || []}
           selected={filters.lotids}
           onChange={(lotids) => setFilters((f) => ({ ...f, lotids }))}
         />
+        <label className="probe-field">
+          <span>Test program</span>
+          <select
+            value={filters.prgnm}
+            onChange={(e) => setFilters((f) => ({ ...f, prgnm: e.target.value }))}
+          >
+            <option value="">All</option>
+            {(summary?.filters.prgnms || []).map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="probe-field">
           <span>Tester</span>
           <select
@@ -343,38 +393,6 @@ export function BinAnalysisDashboard() {
                 {t}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="probe-field">
-          <span>Handler</span>
-          <select
-            value={filters.handler}
-            onChange={(e) => setFilters((f) => ({ ...f, handler: e.target.value }))}
-          >
-            <option value="">All</option>
-            {(summary?.filters.handlers || []).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="probe-field">
-          <span>Commonality class bin</span>
-          <select
-            value={filters.commonalityBin}
-            onChange={(e) =>
-              setFilters((f) => ({ ...f, commonalityBin: e.target.value }))
-            }
-          >
-            <option value="">All fails</option>
-            {(summary?.filters.classBins || [])
-              .filter((b) => b.value !== 1)
-              .map((b) => (
-                <option key={b.value} value={b.value}>
-                  {b.label}
-                </option>
-              ))}
           </select>
         </label>
         <button type="submit" className="btn-primary" disabled={loading}>
@@ -398,128 +416,168 @@ export function BinAnalysisDashboard() {
           <div className="kpi-value">{fmt(summary?.kpis.lots)}</div>
         </div>
         <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Wafers</div>
-          <div className="kpi-value">{fmt(summary?.kpis.wafers)}</div>
+          <div className="kpi-label">Programs</div>
+          <div className="kpi-value">{fmt(summary?.kpis.programs)}</div>
         </div>
         <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">Class yield</div>
-          <div className="kpi-value">{fmt(summary?.kpis.classYieldPct, 1)}%</div>
+          <div className="kpi-label">Volume</div>
+          <div className="kpi-value">{fmt(summary?.kpis.volume)}</div>
         </div>
         <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">GDR fail dies</div>
-          <div className="kpi-value">{fmt(summary?.kpis.gdrFailDies)}</div>
+          <div className="kpi-label">Yield</div>
+          <div className="kpi-value">{fmt(summary?.kpis.yieldPct, 1)}%</div>
         </div>
         <div className="panel panel-pad probe-kpi">
-          <div className="kpi-label">GDR fail %</div>
-          <div className="kpi-value">{fmt(summary?.kpis.gdrFailPct, 1)}%</div>
+          <div className="kpi-label">Date span</div>
+          <div className="kpi-value kpi-value-sm">
+            {summary?.kpis.dateMin && summary?.kpis.dateMax
+              ? `${summary.kpis.dateMin.slice(5)} → ${summary.kpis.dateMax.slice(5)}`
+              : '—'}
+          </div>
         </div>
       </section>
 
       <div className="probe-chip-row" style={{ marginBottom: 14 }}>
         <button
           type="button"
-          className={`probe-chip ${tab === 'commonality' ? 'active' : ''}`}
-          onClick={() => setTab('commonality')}
+          className={`probe-chip ${section === 'actuals' ? 'active' : ''}`}
+          onClick={() => setSection('actuals')}
         >
-          Wafer map commonality
+          Yield · volume · pareto
         </button>
         <button
           type="button"
-          className={`probe-chip ${tab === 'class-gdr' ? 'active' : ''}`}
-          onClick={() => setTab('class-gdr')}
+          className={`probe-chip ${section === 'hw' ? 'active' : ''}`}
+          onClick={() => setSection('hw')}
         >
-          Class ↔ GDR correlation
-        </button>
-        <button
-          type="button"
-          className={`probe-chip ${tab === 'hardware' ? 'active' : ''}`}
-          onClick={() => setTab('hardware')}
-        >
-          Hardware analysis
+          HW ↔ bin commonality
         </button>
       </div>
 
-      {loading && !summary && <div className="panel state">Loading bin analysis…</div>}
+      {loading && !summary && <div className="panel state">Loading class analysis…</div>}
 
-      {summary && tab === 'commonality' && (
-        <section className="panel panel-pad">
-          <div className="section-head">
-            <div>
-              <h2 className="panel-title">Wafer map commonality</h2>
-              <p className="panel-meta">
-                Overlay fail sites across wafers — hotspots show (x,y) that fail together
-              </p>
-            </div>
+      {summary && section === 'actuals' && (
+        <>
+          <div className="probe-chip-row" style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className={`probe-chip ${periodView === 'monthly' ? 'active' : ''}`}
+              onClick={() => setPeriodView('monthly')}
+            >
+              Monthly Actual
+            </button>
+            <button
+              type="button"
+              className={`probe-chip ${periodView === 'weekly' ? 'active' : ''}`}
+              onClick={() => setPeriodView('weekly')}
+            >
+              Weekly Actual
+            </button>
           </div>
-          <CommonalityMap
-            cells={summary.commonality.cells}
-            maxFail={summary.commonality.maxFail}
-            waferCount={summary.commonality.waferCount}
-            hotspots={summary.commonality.hotspots}
-          />
-        </section>
+
+          <section style={{ marginBottom: 16 }}>
+            {periodView === 'monthly' ? (
+              <ActualSummaryTable
+                title="Class Actual — Monthly"
+                columns={summary.actualColumns || []}
+                showTp
+                volumeLabel="Volume"
+                hideAvgTt
+              />
+            ) : (
+              <ActualSummaryTable
+                title="Class Actual — Weekly"
+                columns={weeklyCols}
+                showTp
+                volumeLabel="Volume"
+                hideAvgTt
+              />
+            )}
+          </section>
+
+          <section className="probe-grid-2">
+            <YieldTrendChart
+              data={summary.weekly || []}
+              title="Class yield — weekly"
+              volumeLabel="Volume"
+              subtitle="Yield % = pass (bin 1) ÷ class units · bars = volume"
+            />
+            <YieldTrendChart
+              data={summary.monthly || []}
+              title="Class yield — monthly"
+              volumeLabel="Volume"
+              subtitle="Yield % = pass (bin 1) ÷ class units · bars = volume"
+            />
+          </section>
+
+          <section className="probe-grid-2" style={{ marginTop: 14 }}>
+            <BinParetoChart
+              title="Class bin share — week"
+              periods={summary.binParetoWeekly || []}
+              overall={summary.binsOverall || []}
+              subtitle="Top 10 class bins as % of units (Bin 1 = pass) · tooltip sorted high → low"
+            />
+            <BinParetoChart
+              title="Class bin share — month"
+              periods={summary.binParetoMonthly || []}
+              overall={summary.binsOverall || []}
+              subtitle="Top 10 class bins as % of units (Bin 1 = pass) · tooltip sorted high → low"
+            />
+          </section>
+        </>
       )}
 
-      {summary && tab === 'class-gdr' && (
-        <section className="panel panel-pad">
-          <div className="section-head">
-            <div>
-              <h2 className="panel-title">Class bin → GDR wafer map</h2>
-              <p className="panel-meta">
-                Class fail pareto mapped to GDR soft bins and die (x,y) locations
-              </p>
+      {summary && section === 'hw' && (
+        <>
+          <section className="panel panel-pad" style={{ marginBottom: 16 }}>
+            <div className="section-head">
+              <div>
+                <h2 className="panel-title">HW ↔ bin commonality</h2>
+                <p className="panel-meta">
+                  Which hardware keys share elevated rates of the same class fail bins
+                </p>
+              </div>
             </div>
-          </div>
-          <ClassGdrPanel
-            classPareto={summary.classPareto}
-            gdrPareto={summary.gdrPareto}
-            selectedClassBin={
-              filters.classBin ? Number(filters.classBin) : summary.correlation.selectedClassBin
-            }
-            onSelectClassBin={setClassBin}
-            correlations={summary.correlation.correlations}
-            mapDies={summary.correlation.mapDies}
-            classCount={summary.correlation.classCount}
-            gdrFailCount={summary.correlation.gdrFailCount}
-          />
-        </section>
-      )}
+            <HwBinCommonalityPanel
+              data={summary.hwBinCommonality}
+              dimension={hwDim}
+              onDimension={changeHwDim}
+            />
+          </section>
 
-      {summary && tab === 'hardware' && (
-        <section className="panel panel-pad">
-          <div className="section-head">
-            <div>
-              <h2 className="panel-title">Hardware analysis (Class)</h2>
-              <p className="panel-meta">
-                Fail rate by tester, site, handler, chamber, and prober
-              </p>
+          <section className="panel panel-pad">
+            <div className="section-head">
+              <div>
+                <h2 className="panel-title">Hardware fail rates</h2>
+                <p className="panel-meta">Overall fail % by tester / site / handler / chamber / prober</p>
+              </div>
             </div>
-          </div>
-          <HardwarePanel
-            tester={summary.hardware.tester}
-            testSite={summary.hardware.testSite}
-            handler={summary.hardware.handler}
-            chamber={summary.hardware.chamber}
-            prober={summary.hardware.prober}
-            dimension={hwDim}
-            onDimension={setHwDim}
-          />
-        </section>
+            <HardwarePanel
+              tester={summary.hardware.tester}
+              testSite={summary.hardware.testSite}
+              handler={summary.hardware.handler}
+              chamber={summary.hardware.chamber}
+              prober={summary.hardware.prober}
+              dimension={hwDim}
+              onDimension={changeHwDim}
+            />
+          </section>
+        </>
       )}
 
       <section className="panel panel-pad" style={{ marginTop: 16 }}>
         <h2 className="panel-title" style={{ fontSize: '1rem' }}>
-          Bring your class / GDR data
+          Class CSV location
         </h2>
         <p className="panel-meta" style={{ marginTop: 6 }}>
-          Replace the sample CSV (or point the path above) with columns:{' '}
+          Drop files into <code className="mono">data/bin-analysis/</code> (e.g.{' '}
+          <code className="mono">C:\Users\…\wafer-dashboard\data\bin-analysis</code>), then
+          pick them from the dropdown. Columns:{' '}
           <code className="mono">
-            lotid, wafscribe, die_x, die_y, class_bin, class_bin_name, gdr_bin,
-            gdr_bin_name, gdr_fail, tester_id, test_site, handler_id, chamber, prober_id,
-            tested_at
+            lotid, prgnm, class_bin, class_bin_name, tester_id, test_site, handler_id, chamber,
+            prober_id, tested_at
           </code>
-          . Each row is one die; <code>gdr_fail=1</code> marks GDR failing dies used on the
-          map.
+          . Pass bin = 1.
         </p>
       </section>
     </div>

@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server'
 import {
-  buildCommonality,
-  classBinPareto,
-  classToGdrCorrelation,
-  gdrBinPareto,
+  buildPeriodSummaries,
   hardwareAnalysis,
+  hwBinCommonality,
 } from '@/lib/bin-analysis/analyze'
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
-import type { ClassDieRow } from '@/lib/bin-analysis/types'
+import type { ClassUnitRow } from '@/lib/bin-analysis/types'
 
 export const runtime = 'nodejs'
 
@@ -19,24 +17,27 @@ function parseList(raw: string | null) {
     .filter(Boolean)
 }
 
-function filterDies(
-  dies: ClassDieRow[],
-  params: URLSearchParams,
-): ClassDieRow[] {
+function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const lotids = new Set(parseList(params.get('lotids')))
-  const wafscribes = new Set(parseList(params.get('wafscribes')))
+  const prgnm = params.get('prgnm') || ''
   const tester = params.get('tester') || ''
   const handler = params.get('handler') || ''
   const chamber = params.get('chamber') || ''
   const prober = params.get('prober') || ''
+  const testSite = params.get('testSite') || ''
+  const dateFrom = params.get('dateFrom') || ''
+  const dateTo = params.get('dateTo') || ''
 
-  return dies.filter((d) => {
-    if (lotids.size && !lotids.has(d.lotid)) return false
-    if (wafscribes.size && !wafscribes.has(d.wafscribe)) return false
-    if (tester && d.testerId !== tester) return false
-    if (handler && d.handlerId !== handler) return false
-    if (chamber && d.chamber !== chamber) return false
-    if (prober && d.proberId !== prober) return false
+  return units.filter((u) => {
+    if (lotids.size && !lotids.has(u.lotid)) return false
+    if (prgnm && u.prgnm !== prgnm) return false
+    if (tester && u.testerId !== tester) return false
+    if (handler && u.handlerId !== handler) return false
+    if (chamber && u.chamber !== chamber) return false
+    if (prober && u.proberId !== prober) return false
+    if (testSite && String(u.testSite) !== testSite) return false
+    if (dateFrom && u.endDay < dateFrom) return false
+    if (dateTo && u.endDay > dateTo) return false
     return true
   })
 }
@@ -50,33 +51,25 @@ export async function GET(req: Request) {
     }
 
     const url = new URL(req.url)
-    const filtered = filterDies(snap.dies, url.searchParams)
-    const classBinParam = url.searchParams.get('classBin')
-    const classBin =
-      classBinParam && classBinParam !== ''
-        ? Number(classBinParam)
-        : null
-    const commonalityBinParam = url.searchParams.get('commonalityBin')
-    const commonalityBin =
-      commonalityBinParam && commonalityBinParam !== ''
-        ? Number(commonalityBinParam)
-        : null
+    const filtered = filterUnits(snap.units, url.searchParams)
+    const hwDimRaw = url.searchParams.get('hwDim') || 'tester'
+    const hwDimMap = {
+      tester: 'testerId',
+      testSite: 'testSite',
+      handler: 'handlerId',
+      chamber: 'chamber',
+      prober: 'proberId',
+    } as const
+    const hwDim =
+      hwDimMap[hwDimRaw as keyof typeof hwDimMap] || ('testerId' as const)
 
-    const wafers = new Set(filtered.map((d) => d.wafscribe))
-    const lots = new Set(filtered.map((d) => d.lotid))
+    const lots = new Set(filtered.map((u) => u.lotid))
+    const programs = new Set(filtered.map((u) => u.prgnm).filter(Boolean))
     const tested = filtered.length
-    const pass = filtered.filter((d) => d.classBin === 1).length
-    const gdrFails = filtered.filter((d) => d.gdrFail).length
+    const pass = filtered.filter((u) => u.classBin === 1).length
+    const days = filtered.map((u) => u.endDay).filter(Boolean).sort()
 
-    const commonality = buildCommonality(filtered, {
-      classBin: commonalityBin,
-    })
-    const classPareto = classBinPareto(filtered)
-    const gdrPareto = gdrBinPareto(filtered)
-    const correlation = classToGdrCorrelation(
-      filtered,
-      classBin != null && Number.isFinite(classBin) ? classBin : null,
-    )
+    const periods = buildPeriodSummaries(filtered)
 
     return NextResponse.json({
       meta: {
@@ -89,27 +82,18 @@ export async function GET(req: Request) {
       filters: snap.filters,
       kpis: {
         lots: lots.size,
-        wafers: wafers.size,
-        dies: tested,
-        classYieldPct: tested ? (100 * pass) / tested : 0,
-        gdrFailDies: gdrFails,
-        gdrFailPct: tested ? (100 * gdrFails) / tested : 0,
+        programs: programs.size,
+        volume: tested,
+        yieldPct: tested ? (100 * pass) / tested : 0,
+        dateMin: days[0] || null,
+        dateMax: days[days.length - 1] || null,
       },
-      commonality: {
-        waferCount: commonality.waferCount,
-        maxFail: commonality.maxFail,
-        cells: commonality.cells,
-        hotspots: commonality.cells
-          .filter((c) => c.failCount > 0)
-          .sort((a, b) => b.failCount - a.failCount)
-          .slice(0, 15),
-      },
-      classPareto,
-      gdrPareto,
-      correlation: {
-        selectedClassBin: classBin,
-        ...correlation,
-      },
+      weekly: periods.weekly,
+      monthly: periods.monthly,
+      actualColumns: periods.actualColumns,
+      binParetoWeekly: periods.binParetoWeekly,
+      binParetoMonthly: periods.binParetoMonthly,
+      binsOverall: periods.binsOverall,
       hardware: {
         tester: hardwareAnalysis(filtered, 'testerId'),
         testSite: hardwareAnalysis(filtered, 'testSite'),
@@ -117,6 +101,7 @@ export async function GET(req: Request) {
         chamber: hardwareAnalysis(filtered, 'chamber'),
         prober: hardwareAnalysis(filtered, 'proberId'),
       },
+      hwBinCommonality: hwBinCommonality(filtered, hwDim, 8),
     })
   } catch (err) {
     return NextResponse.json(

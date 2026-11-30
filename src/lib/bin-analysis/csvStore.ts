@@ -1,9 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import Papa from 'papaparse'
-import type { BinAnalysisFiltersMeta, BinAnalysisSnapshot, ClassDieRow } from './types'
+import type {
+  BinAnalysisFiltersMeta,
+  BinAnalysisSnapshot,
+  ClassUnitRow,
+} from './types'
 
-const DEFAULT_REL = 'data/bin-analysis/class-gdr-dies.csv'
+const DEFAULT_REL = 'data/bin-analysis/class-units.csv'
 
 function projectRoot() {
   return process.cwd()
@@ -49,77 +53,71 @@ function str(v: unknown): string {
   return v == null ? '' : String(v).trim()
 }
 
-function parseRow(raw: Record<string, unknown>): ClassDieRow | null {
-  const dieX = num(raw.die_x ?? raw.dieX ?? raw.wafxloc)
-  const dieY = num(raw.die_y ?? raw.dieY ?? raw.wafyloc)
-  const classBin = num(raw.class_bin ?? raw.classBin ?? raw.curibin)
-  const gdrBin = num(raw.gdr_bin ?? raw.gdrBin)
-  if (dieX == null || dieY == null || classBin == null || gdrBin == null) return null
+function dayFromTimestamp(raw: string): string {
+  if (!raw) return ''
+  // Accept ISO or already YYYY-MM-DD
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})/)
+  return m ? m[1] : ''
+}
 
-  const classBinName =
-    str(raw.class_bin_name ?? raw.classBinName) || `BIN_${classBin}`
-  const gdrBinName = str(raw.gdr_bin_name ?? raw.gdrBinName) || `GDR_${gdrBin}`
-  const gdrFailRaw = str(raw.gdr_fail ?? raw.gdrFail)
-  const gdrFail =
-    gdrFailRaw === ''
-      ? gdrBin !== 1
-      : ['1', 'true', 'yes', 'y'].includes(gdrFailRaw.toLowerCase())
+function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
+  const classBin = num(raw.class_bin ?? raw.classBin ?? raw.curibin ?? raw.softbin)
+  if (classBin == null) return null
+
+  const testedAt = str(raw.tested_at ?? raw.testedAt ?? raw.enddate ?? raw.date)
+  const endDay = dayFromTimestamp(testedAt) || dayFromTimestamp(str(raw.end_day ?? raw.endDay))
+  if (!endDay) return null
 
   return {
-    lotid: str(raw.lotid ?? raw.lot_id) || 'UNKNOWN',
-    wafscribe: str(raw.wafscribe ?? raw.wafer_id ?? raw.waferId) || 'UNKNOWN',
-    dieX,
-    dieY,
-    stage: str(raw.stage) || 'CLASS',
+    lotid: str(raw.lotid ?? raw.lot_id ?? raw.lot) || 'UNKNOWN',
+    prgnm: str(
+      raw.prgnm ?? raw.test_program ?? raw.testProgram ?? raw.program ?? raw.tp_name,
+    ),
     classBin,
-    classBinName,
-    gdrBin,
-    gdrBinName,
-    gdrFail,
-    testerId: str(raw.tester_id ?? raw.testerId) || '—',
+    classBinName:
+      str(raw.class_bin_name ?? raw.classBinName ?? raw.bin_name) || `BIN_${classBin}`,
+    testerId: str(raw.tester_id ?? raw.testerId ?? raw.tester) || '—',
     testSite: num(raw.test_site ?? raw.testSite ?? raw.site) ?? 0,
-    handlerId: str(raw.handler_id ?? raw.handlerId) || '—',
+    handlerId: str(raw.handler_id ?? raw.handlerId ?? raw.handler) || '—',
     chamber: str(raw.chamber) || '—',
-    proberId: str(raw.prober_id ?? raw.proberId) || '—',
-    testedAt: str(raw.tested_at ?? raw.testedAt),
+    proberId: str(raw.prober_id ?? raw.proberId ?? raw.prober) || '—',
+    testedAt,
+    endDay,
   }
 }
 
-function buildFilters(dies: ClassDieRow[]): BinAnalysisFiltersMeta {
+function buildFilters(units: ClassUnitRow[]): BinAnalysisFiltersMeta {
   const lotids = new Set<string>()
-  const wafscribes = new Set<string>()
+  const prgnms = new Set<string>()
   const classMap = new Map<number, string>()
-  const gdrMap = new Map<number, string>()
   const testers = new Set<string>()
   const handlers = new Set<string>()
   const chambers = new Set<string>()
   const probers = new Set<string>()
+  const testSites = new Set<string>()
 
-  for (const d of dies) {
-    lotids.add(d.lotid)
-    wafscribes.add(d.wafscribe)
-    classMap.set(d.classBin, d.classBinName)
-    gdrMap.set(d.gdrBin, d.gdrBinName)
-    testers.add(d.testerId)
-    handlers.add(d.handlerId)
-    chambers.add(d.chamber)
-    probers.add(d.proberId)
+  for (const u of units) {
+    lotids.add(u.lotid)
+    if (u.prgnm) prgnms.add(u.prgnm)
+    classMap.set(u.classBin, u.classBinName)
+    testers.add(u.testerId)
+    handlers.add(u.handlerId)
+    chambers.add(u.chamber)
+    probers.add(u.proberId)
+    if (u.testSite) testSites.add(String(u.testSite))
   }
 
-  const sortNums = (a: number, b: number) => a - b
   return {
     lotids: [...lotids].sort(),
-    wafscribes: [...wafscribes].sort(),
+    prgnms: [...prgnms].sort(),
     classBins: [...classMap.entries()]
-      .sort((a, b) => sortNums(a[0], b[0]))
-      .map(([value, label]) => ({ value, label: `${value} · ${label}` })),
-    gdrBins: [...gdrMap.entries()]
-      .sort((a, b) => sortNums(a[0], b[0]))
+      .sort((a, b) => a[0] - b[0])
       .map(([value, label]) => ({ value, label: `${value} · ${label}` })),
     testers: [...testers].sort(),
     handlers: [...handlers].sort(),
     chambers: [...chambers].sort(),
     probers: [...probers].sort(),
+    testSites: [...testSites].sort((a, b) => Number(a) - Number(b)),
   }
 }
 
@@ -134,15 +132,15 @@ class BinAnalysisStore {
     fileBytes: 0,
     filters: {
       lotids: [],
-      wafscribes: [],
+      prgnms: [],
       classBins: [],
-      gdrBins: [],
       testers: [],
       handlers: [],
       chambers: [],
       probers: [],
+      testSites: [],
     },
-    dies: [],
+    units: [],
   }
 
   private loadPromise: Promise<BinAnalysisSnapshot> | null = null
@@ -157,7 +155,13 @@ class BinAnalysisStore {
     const defaultPath = resolveCsvPath(
       process.env.BIN_ANALYSIS_CSV_PATH || DEFAULT_REL,
     )
-    return this.loadFromPath(defaultPath)
+    // Fall back to legacy sample filename if new default missing
+    try {
+      return await this.loadFromPath(defaultPath)
+    } catch {
+      const legacy = resolveCsvPath('data/bin-analysis/class-gdr-dies.csv')
+      return this.loadFromPath(legacy)
+    }
   }
 
   async loadFromPath(csvPathInput: string) {
@@ -178,7 +182,7 @@ class BinAnalysisStore {
           loaded: false,
           loading: false,
           error: `CSV not found: ${absolute}`,
-          dies: [],
+          units: [],
           rowCount: 0,
           fileBytes: 0,
         }
@@ -198,10 +202,10 @@ class BinAnalysisStore {
         throw new Error(`CSV parse error: ${first.message} (row ${first.row})`)
       }
 
-      const dies: ClassDieRow[] = []
+      const units: ClassUnitRow[] = []
       for (const row of parsed.data) {
-        const d = parseRow(row)
-        if (d) dies.push(d)
+        const u = parseRow(row)
+        if (u) units.push(u)
       }
 
       this.snapshot = {
@@ -210,10 +214,10 @@ class BinAnalysisStore {
         loading: false,
         error: null,
         loadedAt: new Date().toISOString(),
-        rowCount: dies.length,
+        rowCount: units.length,
         fileBytes: stat.size,
-        filters: buildFilters(dies),
-        dies,
+        filters: buildFilters(units),
+        units,
       }
       return this.snapshot
     })()

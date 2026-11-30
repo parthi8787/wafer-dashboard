@@ -22,10 +22,15 @@ export function ActualSummaryTable({
   title,
   columns,
   showTp = false,
+  volumeLabel = 'Wafers',
+  hideAvgTt = false,
 }: {
   title: string
   columns: PeriodCol[]
   showTp?: boolean
+  /** Row label for volume counts (Wafers for probe, Volume for class). */
+  volumeLabel?: string
+  hideAvgTt?: boolean
 }) {
   if (!columns.length) {
     return (
@@ -65,14 +70,16 @@ export function ActualSummaryTable({
                 ))}
               </tr>
             )}
-            <tr>
-              <th className="actual-row-label">Avg TT</th>
-              {columns.map((c) => (
-                <td key={`${c.key}-tt`} className="actual-tt">
-                  {fmtNum(c.avgTtime, 1)}
-                </td>
-              ))}
-            </tr>
+            {!hideAvgTt && (
+              <tr>
+                <th className="actual-row-label">Avg TT</th>
+                {columns.map((c) => (
+                  <td key={`${c.key}-tt`} className="actual-tt">
+                    {fmtNum(c.avgTtime, 1)}
+                  </td>
+                ))}
+              </tr>
+            )}
             <tr>
               <th className="actual-row-label">Yield</th>
               {columns.map((c) => (
@@ -82,7 +89,7 @@ export function ActualSummaryTable({
               ))}
             </tr>
             <tr>
-              <th className="actual-row-label">Wafers</th>
+              <th className="actual-row-label">{volumeLabel}</th>
               {columns.map((c) => (
                 <td key={`${c.key}-w`} className="actual-wafers">
                   {c.wafers.toLocaleString()}
@@ -93,8 +100,9 @@ export function ActualSummaryTable({
         </table>
       </div>
       <p className="actual-note">
-        Avg TT = mean ttime on good bin (curibin 1) only · Yield: SDS = pass ÷ all dies;
-        SDT/SDE = pass ÷ (dies − bin 93) · Pareto: bin 93 hidden on SDS/SDT/SDE
+        {hideAvgTt
+          ? 'Yield = pass ÷ units · Volume = class units tested'
+          : 'Avg TT = mean ttime on good bin (curibin 1) only · Yield: SDS = pass ÷ all dies; SDT/SDE = pass ÷ (dies − bin 93) · Pareto: bin 93 hidden on SDS/SDT/SDE'}
         {showTp ? ' · TP name = test program (prgnm)' : ''}
       </p>
     </div>

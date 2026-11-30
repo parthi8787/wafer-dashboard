@@ -1,28 +1,29 @@
-# Class / GDR bin analysis CSV
+# Class bin analysis CSV
 
-Drop your class + GDR die extract here (or point the UI path to your file).
+Pure **class** data (not wafer-map / GDR die maps). Place files in this folder and select them in the Bin Analysis UI.
+
+Local example path:
+
+`C:\Users\parthiban.parumjoth\wafer-dashboard\data\bin-analysis`
 
 ## Required columns
 
 | Column | Description |
 |--------|-------------|
 | `lotid` | Lot id |
-| `wafscribe` | Wafer id / scribe |
-| `die_x` | Die X (wafer map) |
-| `die_y` | Die Y (wafer map) |
-| `class_bin` | Class soft/hard bin number |
-| `class_bin_name` | Class bin label (e.g. `TIMING_GDR`) |
-| `gdr_bin` | Correlated GDR soft bin |
-| `gdr_bin_name` | GDR bin label |
-| `gdr_fail` | `1` / `true` if this die fails GDR |
+| `prgnm` | Test program (TP name) |
+| `class_bin` | Class soft bin (pass = `1`) |
+| `class_bin_name` | Bin label |
 | `tester_id` | Class tester |
 | `test_site` | Multi-site number |
 | `handler_id` | Handler |
 | `chamber` | Chamber |
-| `prober_id` | Prober / probe card id |
-| `tested_at` | ISO timestamp (optional) |
-| `stage` | Optional; default `CLASS` |
+| `prober_id` | Prober / probe card |
+| `tested_at` | ISO timestamp or `YYYY-MM-DD…` |
 
-Aliases accepted: `wafxloc`/`wafyloc`, `wafer_id`, `curibin` (as class_bin), `site`.
+Aliases accepted: `test_program` / `program` → `prgnm`; `curibin` → `class_bin`; `enddate` / `date` → `tested_at`; `tester` / `handler` / `site`.
 
-Sample file: `class-gdr-dies.csv` (synthetic GDR lots with planted commonality hotspots).
+## Sample
+
+- `class-units.csv` — synthetic class units for yield / volume / TP / pareto / HW↔bin demos
+- `class-gdr-dies.csv` — legacy sample (still loads if present; wafer/GDR columns ignored for maps)

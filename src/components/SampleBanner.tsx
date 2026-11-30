@@ -8,12 +8,12 @@ export function SampleBanner({
   const title =
     kind === 'probe'
       ? 'Showing sample probe CSV'
-      : 'Showing sample Class / GDR CSV'
+      : 'Showing sample class CSV'
   const body =
     detail ||
     (kind === 'probe'
       ? 'Drop your probe CSV into data/probe/ then pick it from the file dropdown and Load.'
-      : 'Drop your class/GDR CSV into data/bin-analysis/ then pick it from the file dropdown and Load.')
+      : 'Drop your class CSV into data/bin-analysis/ then pick it from the file dropdown and Load.')
 
   return (
     <div className="sample-banner" role="status">

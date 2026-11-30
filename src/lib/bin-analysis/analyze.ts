@@ -1,27 +1,149 @@
-import type { ClassDieRow } from './types'
+import type { ClassUnitRow } from './types'
+import {
+  formatMonthLabel,
+  formatQuarterLabel,
+  formatWeekLabel,
+  monthKeyFromDay,
+  quarterKeyFromDay,
+  weekKeyFromDay,
+} from '@/lib/probe/periods'
 
-export type CommonalityCell = {
-  x: number
-  y: number
-  failCount: number
-  waferCount: number
-  rate: number
+export type PeriodRow = {
+  key: string
+  label: string
+  wafers: number
+  dies: number
+  yieldPct: number
+  avgTtime: number
+  tpName: string
 }
 
-export type BinCount = {
-  bin: number
-  name: string
-  count: number
-  pct: number
+type PeriodAgg = {
+  key: string
+  label: string
+  units: number
+  pass: number
+  binCounts: Record<string, number>
+  tpCounts: Record<string, number>
 }
 
-export type CorrelationRow = {
-  classBin: number
-  classBinName: string
-  gdrBin: number
-  gdrBinName: string
-  count: number
-  pctOfClass: number
+function emptyPeriod(key: string, label: string): PeriodAgg {
+  return { key, label, units: 0, pass: 0, binCounts: {}, tpCounts: {} }
+}
+
+function primaryTp(tpCounts: Record<string, number>): string {
+  const entries = Object.entries(tpCounts).sort((a, b) => b[1] - a[1])
+  if (!entries.length) return '—'
+  if (entries.length === 1) return entries[0][0]
+  return entries
+    .slice(0, 3)
+    .map(([name]) => name)
+    .join(' · ')
+}
+
+function addUnit(agg: PeriodAgg, u: ClassUnitRow) {
+  agg.units += 1
+  if (u.classBin === 1) agg.pass += 1
+  agg.binCounts[String(u.classBin)] = (agg.binCounts[String(u.classBin)] || 0) + 1
+  if (u.prgnm) agg.tpCounts[u.prgnm] = (agg.tpCounts[u.prgnm] || 0) + 1
+}
+
+function finalizePeriod(agg: PeriodAgg): PeriodRow {
+  return {
+    key: agg.key,
+    label: agg.label,
+    wafers: agg.units,
+    dies: agg.units,
+    yieldPct: agg.units ? (100 * agg.pass) / agg.units : 0,
+    avgTtime: 0,
+    tpName: primaryTp(agg.tpCounts),
+  }
+}
+
+function topBins(
+  binCounts: Record<string, number>,
+  limit = 10,
+  excludeBins: Set<string> = new Set(),
+) {
+  return Object.entries(binCounts)
+    .filter(([bin]) => !excludeBins.has(bin))
+    .map(([bin, count]) => ({ bin: Number(bin), count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+}
+
+export function buildPeriodSummaries(units: ClassUnitRow[]) {
+  const byWeek = new Map<string, PeriodAgg>()
+  const byMonth = new Map<string, PeriodAgg>()
+  const byQuarter = new Map<string, PeriodAgg>()
+  const binTotals = new Map<string, number>()
+
+  for (const u of units) {
+    const wk = weekKeyFromDay(u.endDay)
+    const mk = monthKeyFromDay(u.endDay)
+    const qk = quarterKeyFromDay(u.endDay)
+    if (!byWeek.has(wk)) byWeek.set(wk, emptyPeriod(wk, formatWeekLabel(wk)))
+    if (!byMonth.has(mk)) byMonth.set(mk, emptyPeriod(mk, formatMonthLabel(mk)))
+    if (!byQuarter.has(qk))
+      byQuarter.set(qk, emptyPeriod(qk, formatQuarterLabel(qk)))
+    addUnit(byWeek.get(wk)!, u)
+    addUnit(byMonth.get(mk)!, u)
+    addUnit(byQuarter.get(qk)!, u)
+    binTotals.set(String(u.classBin), (binTotals.get(String(u.classBin)) || 0) + 1)
+  }
+
+  const weekly = [...byWeek.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(finalizePeriod)
+  const monthly = [...byMonth.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(finalizePeriod)
+  const quarterly = [...byQuarter.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(finalizePeriod)
+
+  const actualColumns: Array<PeriodRow & { kind: 'month' | 'quarter' }> = []
+  for (const m of monthly) {
+    actualColumns.push({ ...m, kind: 'month' })
+    const monthNum = Number(m.key.slice(5, 7))
+    if (monthNum % 3 === 0) {
+      const q = quarterly.find((x) => x.key === `${m.key.slice(0, 4)}-Q${monthNum / 3}`)
+      if (q) actualColumns.push({ ...q, kind: 'quarter' })
+    }
+  }
+  if (monthly.length) {
+    const last = monthly[monthly.length - 1]
+    const monthNum = Number(last.key.slice(5, 7))
+    if (monthNum % 3 !== 0) {
+      const qKey = `${last.key.slice(0, 4)}-Q${Math.ceil(monthNum / 3)}`
+      const q = quarterly.find((x) => x.key === qKey)
+      if (q && !actualColumns.some((c) => c.key === q.key)) {
+        actualColumns.push({ ...q, kind: 'quarter' })
+      }
+    }
+  }
+
+  const toParetoPeriod = (p: PeriodAgg) => ({
+    key: p.key,
+    label: p.label,
+    dies: p.units,
+    yieldDenom: p.units,
+    pass: p.pass,
+    bins: topBins(p.binCounts, 40),
+  })
+
+  return {
+    weekly,
+    monthly,
+    actualColumns,
+    binParetoWeekly: [...byWeek.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map(toParetoPeriod),
+    binParetoMonthly: [...byMonth.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map(toParetoPeriod),
+    binsOverall: topBins(Object.fromEntries(binTotals.entries()), 10),
+  }
 }
 
 export type HardwareStat = {
@@ -33,186 +155,11 @@ export type HardwareStat = {
   topClassBin: string
 }
 
-function keyXY(x: number, y: number) {
-  return `${x},${y}`
-}
-
-/** Stack fail sites across wafers → commonality heatmap. */
-export function buildCommonality(
-  dies: ClassDieRow[],
-  opts: { passBin?: number; classBin?: number | null } = {},
-): {
-  cells: CommonalityCell[]
-  waferCount: number
-  maxFail: number
-} {
-  const passBin = opts.passBin ?? 1
-  const wafers = new Set(dies.map((d) => d.wafscribe))
-  const waferCount = wafers.size || 1
-
-  const bySite = new Map<
-    string,
-    { x: number; y: number; failWafers: Set<string> }
-  >()
-
-  for (const d of dies) {
-    if (opts.classBin != null && d.classBin !== opts.classBin) continue
-    const isFail =
-      opts.classBin != null ? true : d.classBin !== passBin && d.gdrFail
-    if (!isFail && opts.classBin == null) continue
-
-    const k = keyXY(d.dieX, d.dieY)
-    let cell = bySite.get(k)
-    if (!cell) {
-      cell = { x: d.dieX, y: d.dieY, failWafers: new Set() }
-      bySite.set(k, cell)
-    }
-    cell.failWafers.add(d.wafscribe)
-  }
-
-  // Also include pass sites so map shape is complete when filtering fails only
-  for (const d of dies) {
-    const k = keyXY(d.dieX, d.dieY)
-    if (!bySite.has(k)) {
-      bySite.set(k, { x: d.dieX, y: d.dieY, failWafers: new Set() })
-    }
-  }
-
-  const cells: CommonalityCell[] = []
-  let maxFail = 0
-  for (const cell of bySite.values()) {
-    const failCount = cell.failWafers.size
-    maxFail = Math.max(maxFail, failCount)
-    cells.push({
-      x: cell.x,
-      y: cell.y,
-      failCount,
-      waferCount,
-      rate: waferCount ? failCount / waferCount : 0,
-    })
-  }
-
-  return { cells, waferCount, maxFail }
-}
-
-export function classBinPareto(dies: ClassDieRow[], limit = 12): BinCount[] {
-  const map = new Map<number, { name: string; count: number }>()
-  let failTotal = 0
-  for (const d of dies) {
-    if (d.classBin === 1) continue
-    failTotal += 1
-    const cur = map.get(d.classBin) || { name: d.classBinName, count: 0 }
-    cur.count += 1
-    cur.name = d.classBinName
-    map.set(d.classBin, cur)
-  }
-  return [...map.entries()]
-    .map(([bin, v]) => ({
-      bin,
-      name: v.name,
-      count: v.count,
-      pct: failTotal ? (100 * v.count) / failTotal : 0,
-    }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, limit)
-}
-
-export function gdrBinPareto(dies: ClassDieRow[], limit = 12): BinCount[] {
-  const map = new Map<number, { name: string; count: number }>()
-  let failTotal = 0
-  for (const d of dies) {
-    if (!d.gdrFail || d.gdrBin === 1) continue
-    failTotal += 1
-    const cur = map.get(d.gdrBin) || { name: d.gdrBinName, count: 0 }
-    cur.count += 1
-    cur.name = d.gdrBinName
-    map.set(d.gdrBin, cur)
-  }
-  return [...map.entries()]
-    .map(([bin, v]) => ({
-      bin,
-      name: v.name,
-      count: v.count,
-      pct: failTotal ? (100 * v.count) / failTotal : 0,
-    }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, limit)
-}
-
-/** For a selected class bin, how GDR bins / fail sites correlate. */
-export function classToGdrCorrelation(
-  dies: ClassDieRow[],
-  classBin: number | null,
-): {
-  correlations: CorrelationRow[]
-  mapDies: Array<{
-    x: number
-    y: number
-    classBin: number
-    classBinName: string
-    gdrBin: number
-    gdrBinName: string
-    gdrFail: boolean
-    wafscribe: string
-  }>
-  classCount: number
-  gdrFailCount: number
-} {
-  const scoped =
-    classBin == null ? dies.filter((d) => d.classBin !== 1) : dies.filter((d) => d.classBin === classBin)
-
-  const pair = new Map<string, CorrelationRow>()
-  let gdrFailCount = 0
-  for (const d of scoped) {
-    if (d.gdrFail) gdrFailCount += 1
-    const k = `${d.classBin}|${d.gdrBin}`
-    const cur = pair.get(k) || {
-      classBin: d.classBin,
-      classBinName: d.classBinName,
-      gdrBin: d.gdrBin,
-      gdrBinName: d.gdrBinName,
-      count: 0,
-      pctOfClass: 0,
-    }
-    cur.count += 1
-    pair.set(k, cur)
-  }
-
-  const classCount = scoped.length
-  const correlations = [...pair.values()]
-    .map((r) => ({
-      ...r,
-      pctOfClass: classCount ? (100 * r.count) / classCount : 0,
-    }))
-    .sort((a, b) => b.count - a.count)
-
-  // Aggregate unique (x,y) across wafers for map — keep highest-priority fail if multi-wafer
-  const byXY = new Map<string, (typeof scoped)[number]>()
-  for (const d of scoped) {
-    const k = keyXY(d.dieX, d.dieY)
-    const prev = byXY.get(k)
-    if (!prev || (d.gdrFail && !prev.gdrFail)) byXY.set(k, d)
-  }
-
-  const mapDies = [...byXY.values()].map((d) => ({
-    x: d.dieX,
-    y: d.dieY,
-    classBin: d.classBin,
-    classBinName: d.classBinName,
-    gdrBin: d.gdrBin,
-    gdrBinName: d.gdrBinName,
-    gdrFail: d.gdrFail,
-    wafscribe: d.wafscribe,
-  }))
-
-  return { correlations, mapDies, classCount, gdrFailCount }
-}
-
-function topBinName(dies: ClassDieRow[]) {
+function topBinName(units: ClassUnitRow[]) {
   const counts = new Map<string, number>()
-  for (const d of dies) {
-    if (d.classBin === 1) continue
-    const label = `${d.classBin} ${d.classBinName}`
+  for (const u of units) {
+    if (u.classBin === 1) continue
+    const label = `${u.classBin} ${u.classBinName}`
     counts.set(label, (counts.get(label) || 0) + 1)
   }
   let best = '—'
@@ -227,21 +174,21 @@ function topBinName(dies: ClassDieRow[]) {
 }
 
 export function hardwareAnalysis(
-  dies: ClassDieRow[],
+  units: ClassUnitRow[],
   dimension: 'testerId' | 'testSite' | 'handlerId' | 'chamber' | 'proberId',
 ): HardwareStat[] {
-  const groups = new Map<string, ClassDieRow[]>()
-  for (const d of dies) {
+  const groups = new Map<string, ClassUnitRow[]>()
+  for (const u of units) {
     const key =
-      dimension === 'testSite' ? String(d.testSite) : String(d[dimension])
+      dimension === 'testSite' ? String(u.testSite) : String(u[dimension])
     const list = groups.get(key) || []
-    list.push(d)
+    list.push(u)
     groups.set(key, list)
   }
 
   return [...groups.entries()]
     .map(([key, list]) => {
-      const fails = list.filter((d) => d.classBin !== 1).length
+      const fails = list.filter((u) => u.classBin !== 1).length
       return {
         key,
         dimension,
@@ -252,4 +199,99 @@ export function hardwareAnalysis(
       }
     })
     .sort((a, b) => b.failRate - a.failRate)
+}
+
+export type HwBinCell = {
+  hwKey: string
+  bin: number
+  binName: string
+  count: number
+  tested: number
+  rate: number
+}
+
+export type HwBinCommonality = {
+  dimension: string
+  topBins: Array<{ bin: number; name: string }>
+  rows: Array<{
+    hwKey: string
+    tested: number
+    failRate: number
+    bins: Record<string, { count: number; rate: number }>
+  }>
+  hotAssociations: HwBinCell[]
+}
+
+/** HW × fail-bin rates: which hardware keys share the same bin signatures. */
+export function hwBinCommonality(
+  units: ClassUnitRow[],
+  dimension: 'testerId' | 'testSite' | 'handlerId' | 'chamber' | 'proberId',
+  topN = 8,
+): HwBinCommonality {
+  const failUnits = units.filter((u) => u.classBin !== 1)
+  const binTotals = new Map<number, { name: string; count: number }>()
+  for (const u of failUnits) {
+    const cur = binTotals.get(u.classBin) || { name: u.classBinName, count: 0 }
+    cur.count += 1
+    cur.name = u.classBinName
+    binTotals.set(u.classBin, cur)
+  }
+  const topBins = [...binTotals.entries()]
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, topN)
+    .map(([bin, v]) => ({ bin, name: v.name }))
+
+  const groups = new Map<string, ClassUnitRow[]>()
+  for (const u of units) {
+    const key =
+      dimension === 'testSite' ? String(u.testSite) : String(u[dimension])
+    const list = groups.get(key) || []
+    list.push(u)
+    groups.set(key, list)
+  }
+
+  const rows = [...groups.entries()]
+    .map(([hwKey, list]) => {
+      const tested = list.length
+      const fails = list.filter((u) => u.classBin !== 1).length
+      const bins: Record<string, { count: number; rate: number }> = {}
+      for (const b of topBins) {
+        const count = list.filter((u) => u.classBin === b.bin).length
+        bins[String(b.bin)] = {
+          count,
+          rate: tested ? (100 * count) / tested : 0,
+        }
+      }
+      return {
+        hwKey,
+        tested,
+        failRate: tested ? (100 * fails) / tested : 0,
+        bins,
+      }
+    })
+    .sort((a, b) => b.failRate - a.failRate)
+
+  const hotAssociations: HwBinCell[] = []
+  for (const row of rows) {
+    for (const b of topBins) {
+      const cell = row.bins[String(b.bin)]
+      if (!cell || cell.count === 0) continue
+      hotAssociations.push({
+        hwKey: row.hwKey,
+        bin: b.bin,
+        binName: b.name,
+        count: cell.count,
+        tested: row.tested,
+        rate: cell.rate,
+      })
+    }
+  }
+  hotAssociations.sort((a, b) => b.rate - a.rate || b.count - a.count)
+
+  return {
+    dimension,
+    topBins,
+    rows,
+    hotAssociations: hotAssociations.slice(0, 20),
+  }
 }

@@ -54,16 +54,21 @@ type TrendPoint = {
 export function YieldTrendChart({
   data,
   title,
+  volumeLabel = 'Wafers',
+  subtitle,
 }: {
   data: TrendPoint[]
   title: string
+  /** Right-axis / bar series label (Wafers for probe, Volume for class). */
+  volumeLabel?: string
+  subtitle?: string
 }) {
   return (
     <div className="panel panel-pad">
       <h2 className="panel-title">{title}</h2>
       <p className="panel-sub">
-        Yield % = pass ÷ yield-eligible dies (SDS: all dies; SDT/SDE: dies − bin 93) · bars =
-        wafers
+        {subtitle ||
+          'Yield % = pass ÷ yield-eligible dies (SDS: all dies; SDT/SDE: dies − bin 93) · bars = wafers'}
       </p>
       <div className="probe-chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -87,7 +92,7 @@ export function YieldTrendChart({
               orientation="right"
               tick={{ fontSize: 11, fill: '#6b7f93' }}
               label={{
-                value: 'Wafers',
+                value: volumeLabel,
                 angle: 90,
                 position: 'insideRight',
                 fill: '#6b7f93',
@@ -109,7 +114,7 @@ export function YieldTrendChart({
             <Bar
               yAxisId="wafers"
               dataKey="wafers"
-              name="Wafers tested"
+              name={`${volumeLabel} tested`}
               fill="#94a3b8"
               radius={[4, 4, 0, 0]}
               opacity={0.55}
@@ -222,10 +227,12 @@ export function BinParetoChart({
   periods,
   overall,
   title,
+  subtitle,
 }: {
   periods: ParetoPeriod[]
   overall: Array<{ bin: number; count: number }>
   title: string
+  subtitle?: string
 }) {
   const topBinIds = overall.slice(0, 10).map((b) => b.bin)
   const binColor = (id: number, i: number) =>
@@ -260,8 +267,8 @@ export function BinParetoChart({
     <div className="panel panel-pad">
       <h2 className="panel-title">{title}</h2>
       <p className="panel-sub">
-        Top 10 bins as % of yield-eligible dies (Bin 1 matches yield) · bin 93 excluded ·
-        tooltip sorted high → low
+        {subtitle ||
+          'Top 10 bins as % of yield-eligible dies (Bin 1 matches yield) · bin 93 excluded · tooltip sorted high → low'}
       </p>
       <div className="probe-chart">
         <ResponsiveContainer width="100%" height="100%">

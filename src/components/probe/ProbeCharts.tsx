@@ -240,7 +240,7 @@ export function BinParetoChart({
   const passSet = new Set(passBins)
   const topBinIds = overall.slice(0, 10).map((b) => b.bin)
   const binColor = (id: number, i: number) =>
-    passSet.has(id) ? '#1b8a5a' : BIN_PALETTE[i % BIN_PALETTE.length]
+    passSet.has(id) || id === 1 ? '#1b8a5a' : BIN_PALETTE[i % BIN_PALETTE.length]
 
   const trendRows = periods.map((p) => {
     const denom =
@@ -294,7 +294,11 @@ export function BinParetoChart({
               <Bar
                 key={id}
                 dataKey={`bin_${id}`}
-                name={passSet.has(id) ? `Bin ${id} (pass)` : `Bin ${id}`}
+                name={
+                  passSet.has(id) || id === 1
+                    ? 'Bin 1 (passing bins)'
+                    : `Bin ${id}`
+                }
                 stackId="a"
                 fill={binColor(id, i)}
               />

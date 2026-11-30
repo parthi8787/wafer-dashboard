@@ -8,12 +8,13 @@ import { HardwarePanel } from '@/components/bin-analysis/HardwarePanel'
 import { ActualSummaryTable } from '@/components/probe/ActualSummaryTable'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import { BinParetoChart, YieldTrendChart } from '@/components/probe/ProbeCharts'
-import { FP_PROGRAM_FAMILIES } from '@/lib/bin-analysis/types'
+import { FP_PROGRAM_FAMILIES, LCODE_TEMP_FILTERS } from '@/lib/bin-analysis/types'
 
 const DEFAULT_PATH =
   'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv'
 
-const PASS_BINS = [1, 193]
+/** Share charts collapse all 1xx pass hardbins into Bin 1. */
+const PASS_BINS = [1]
 
 type PeriodRow = {
   key: string
@@ -120,6 +121,8 @@ type Filters = {
   tiuid: string
   /** Program family tokens matched inside prgnm (e.g. FP88 → X88). */
   fpFamilies: string[]
+  /** Temp ops: CHOT (lcode 6261), CCOLD (lcode 6212). */
+  temps: string[]
 }
 
 const EMPTY: Filters = {
@@ -129,6 +132,7 @@ const EMPTY: Filters = {
   prgnm: '',
   tiuid: '',
   fpFamilies: [],
+  temps: [],
 }
 
 function fmt(n: number | null | undefined, digits = 0) {
@@ -170,6 +174,7 @@ export function BinAnalysisDashboard() {
       if (next.prgnm) qs.set('prgnm', next.prgnm)
       if (next.tiuid) qs.set('tiuid', next.tiuid)
       if (next.fpFamilies.length) qs.set('fpFamilies', next.fpFamilies.join(','))
+      if (next.temps.length) qs.set('temps', next.temps.join(','))
       const data = await request<Summary>(`/api/bin-analysis/summary?${qs}`)
       setSummary(data)
     } catch (err) {
@@ -401,7 +406,37 @@ export function BinAnalysisDashboard() {
         </div>
 
         <div className="panel panel-pad ba-fp-filter">
-          <div className="kpi-label">Program family</div>
+          <div className="kpi-label">Temp (lcode)</div>
+          <p className="ba-fp-hint">CHOT = 6261 · CCOLD = 6212</p>
+          <div className="ba-fp-checks ba-fp-checks-2">
+            {LCODE_TEMP_FILTERS.map((t) => {
+              const checked = filters.temps.includes(t.id)
+              return (
+                <label key={t.id} className="ba-fp-check">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      const next = checked
+                        ? filters.temps.filter((x) => x !== t.id)
+                        : [...filters.temps, t.id]
+                      const updated = { ...filters, temps: next }
+                      setFilters(updated)
+                      loadSummary(updated)
+                    }}
+                  />
+                  <span>
+                    {t.label}
+                    <span className="ba-fp-sub"> {t.lcode}</span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+
+          <div className="kpi-label" style={{ marginTop: 12 }}>
+            Program family
+          </div>
           <p className="ba-fp-hint">Match token inside TP name (FP88 → X88)</p>
           <div className="ba-fp-checks">
             {FP_PROGRAM_FAMILIES.map((fp) => {
@@ -491,13 +526,13 @@ export function BinAnalysisDashboard() {
               data={summary.weekly || []}
               title="Class yield — weekly"
               volumeLabel="Volume"
-              subtitle="Yield % = pass (curfbin 193 / 1) ÷ class units · bars = volume"
+              subtitle="Yield % = pass (curfbin 1xx) ÷ class units · bars = volume"
             />
             <YieldTrendChart
               data={summary.monthly || []}
               title="Class yield — monthly"
               volumeLabel="Volume"
-              subtitle="Yield % = pass (curfbin 193 / 1) ÷ class units · bars = volume"
+              subtitle="Yield % = pass (curfbin 1xx) ÷ class units · bars = volume"
             />
           </section>
 
@@ -507,14 +542,14 @@ export function BinAnalysisDashboard() {
               periods={summary.binParetoWeekly || []}
               overall={summary.binsOverall || []}
               passBins={PASS_BINS}
-              subtitle="Top 10 curfbin as % of units (193 = pass) · tooltip sorted high → low"
+              subtitle="Bin 1 = all 1xx passing curfbins · other series = fail bins only"
             />
             <BinParetoChart
               title="Class bin share — month"
               periods={summary.binParetoMonthly || []}
               overall={summary.binsOverall || []}
               passBins={PASS_BINS}
-              subtitle="Top 10 curfbin as % of units (193 = pass) · tooltip sorted high → low"
+              subtitle="Bin 1 = all 1xx passing curfbins · other series = fail bins only"
             />
           </section>
         </>
@@ -555,13 +590,12 @@ export function BinAnalysisDashboard() {
           <code className="mono">C:\Users\…\wafer-dashboard\data\bin-analysis</code>), then
           pick them from the dropdown. Columns:{' '}
           <code className="mono">
-            lotid, enddate, prgnm, curfbin, tiuid
+            lotid, enddate, prgnm, curfbin, lcode, tiuid
           </code>
-          . Pass = curfbin <code className="mono">193</code> (or <code className="mono">1</code>
-          ). Hardware = <code className="mono">tiuid</code>. Program family ticks match{' '}
-          <code className="mono">X88</code>/<code className="mono">X80</code>/… inside TP name.
-          Lots ending <code className="mono">EN</code>/<code className="mono">CR</code> are
-          removed at load.
+          . Pass = any 3-digit curfbin <code className="mono">1xx</code> (shown as Bin 1).
+          Temp: CHOT=<code className="mono">6261</code>, CCOLD=<code className="mono">6212</code>.
+          Hardware = <code className="mono">tiuid</code>. Lots ending{' '}
+          <code className="mono">EN</code>/<code className="mono">CR</code> removed at load.
         </p>
       </section>
     </div>

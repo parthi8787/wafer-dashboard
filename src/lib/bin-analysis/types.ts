@@ -3,6 +3,8 @@ export interface ClassUnitRow {
   lotid: string
   /** Test program name (TP). */
   prgnm: string
+  /** Operation / temp code: 6261=CHOT, 6212=CCOLD. */
+  lcode: string
   classBin: number
   classBinName: string
   /** Hardware part id (CSV column `tiuid`). */
@@ -51,11 +53,36 @@ export function isExcludedLot(lotid: string): boolean {
 }
 
 /**
- * Hard-bin / soft-bin pass codes.
- * Real class exports use curfbin 193 as PASS; synthetic samples use 1.
+ * Passing curfbin:
+ * - soft/synthetic: 1
+ * - hard bin: any 3-digit code starting with 1 (100–199), e.g. 193, 142, 150
  */
 export function isPassBin(bin: number): boolean {
-  return bin === 1 || bin === 193
+  if (!Number.isFinite(bin)) return false
+  if (bin === 1) return true
+  return bin >= 100 && bin <= 199
+}
+
+/** Chart key: collapse all 1xx pass bins into Bin 1. */
+export function chartBinId(bin: number): number {
+  return isPassBin(bin) ? 1 : bin
+}
+
+/** Temp / op filters from lcode. */
+export const LCODE_TEMP_FILTERS = [
+  { id: 'CHOT', label: 'CHOT', lcode: '6261' },
+  { id: 'CCOLD', label: 'CCOLD', lcode: '6212' },
+] as const
+
+export type LcodeTempId = (typeof LCODE_TEMP_FILTERS)[number]['id']
+
+export function lcodeMatchesTemp(lcode: string, tempIds: string[]): boolean {
+  if (!tempIds.length) return true
+  const wanted = new Set<string>(
+    LCODE_TEMP_FILTERS.filter((t) => tempIds.includes(t.id)).map((t) => t.lcode),
+  )
+  if (!wanted.size) return true
+  return wanted.has(String(lcode).trim())
 }
 
 /** Program-family chips: match token inside prgnm (FP88 → X88 / FP88). */

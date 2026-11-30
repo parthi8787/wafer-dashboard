@@ -97,6 +97,7 @@ function parseRow(raw: Record<string, unknown>): ClassUnitRow | null {
     prgnm: str(
       raw.prgnm ?? raw.test_program ?? raw.testProgram ?? raw.program ?? raw.tp_name,
     ),
+    lcode: str(raw.lcode ?? raw.LCode ?? raw.l_code),
     classBin,
     classBinName:
       str(raw.class_bin_name ?? raw.classBinName ?? raw.bin_name ?? raw.ibinctr) ||

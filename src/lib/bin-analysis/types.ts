@@ -66,18 +66,28 @@ export interface BinAnalysisSnapshot {
 }
 
 /**
- * Keep production lots only:
- * - lotid must start with M (case-insensitive), e.g. M646J723
- * - still drop engineering (EN) / customer-return (CR) suffixes
+ * Drop engineering (EN) / customer-return (CR) suffixes.
+ * Used by Sort Yield (probe) and as part of class filtering.
+ */
+export function isExcludedSuffixLot(lotid: string): boolean {
+  const u = lotid.trim().toUpperCase()
+  if (!u) return false
+  return u.endsWith('EN') || u.endsWith('CR')
+}
+
+/**
+ * Class Yield / Bin Analysis only — keep production lots starting with M
+ * (e.g. M646J723), and still drop EN/CR suffixes.
+ * Sort Yield (probe) lots often start with L — do not use this there.
  */
 export function isExcludedLot(lotid: string): boolean {
   const u = lotid.trim().toUpperCase()
   if (!u) return false
   if (!u.startsWith('M')) return true
-  return u.endsWith('EN') || u.endsWith('CR')
+  return isExcludedSuffixLot(u)
 }
 
-/** True when lotid is kept for analysis (M* and not EN/CR). */
+/** True when lotid is kept for class analysis (M* and not EN/CR). */
 export function isKeptLot(lotid: string): boolean {
   return !isExcludedLot(lotid)
 }

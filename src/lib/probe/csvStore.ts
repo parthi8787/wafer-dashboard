@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import Papa from 'papaparse'
-import { isExcludedLot } from '@/lib/bin-analysis/types'
+import { isExcludedSuffixLot } from '@/lib/bin-analysis/types'
 import type { ProbeDie, ProbeStoreSnapshot, ProbeWaferSummary } from './types'
 
 const PASS_BINS = new Set([1])
@@ -203,8 +203,8 @@ function parseCsvIntoState(csvPath: string) {
       step: (results) => {
         const row = results.data as Record<string, string>
         if (!row?.lotid || !row?.wafscribe) return
-        // Same production lot rule as class: keep M* only (drop EN/CR)
-        if (isExcludedLot(row.lotid)) return
+        // Probe/sort lots are often L*; only drop EN/CR (M* rule is class-only)
+        if (isExcludedSuffixLot(row.lotid)) return
 
         rowCount += 1
         const id = `${row.lotid}|${row.wafscribe}`

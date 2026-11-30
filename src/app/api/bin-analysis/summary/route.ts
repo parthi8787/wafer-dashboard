@@ -7,6 +7,7 @@ import {
 import { getBinAnalysisStore } from '@/lib/bin-analysis/csvStore'
 import {
   isPassBin,
+  lcodeMatchesTemp,
   programMatchesAnyFpFamily,
   type ClassUnitRow,
 } from '@/lib/bin-analysis/types'
@@ -26,6 +27,7 @@ function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
   const prgnm = params.get('prgnm') || ''
   const tiuid = params.get('tiuid') || ''
   const fpFamilies = parseList(params.get('fpFamilies') || params.get('fp'))
+  const temps = parseList(params.get('temps') || params.get('lcodeTemps'))
   const dateFrom = params.get('dateFrom') || ''
   const dateTo = params.get('dateTo') || ''
 
@@ -36,6 +38,7 @@ function filterUnits(units: ClassUnitRow[], params: URLSearchParams) {
     if (fpFamilies.length && !programMatchesAnyFpFamily(u.prgnm, fpFamilies)) {
       return false
     }
+    if (!lcodeMatchesTemp(u.lcode, temps)) return false
     if (dateFrom && u.endDay < dateFrom) return false
     if (dateTo && u.endDay > dateTo) return false
     return true
@@ -74,7 +77,8 @@ export async function GET(req: Request) {
         filteredRows: filtered.length,
         tiuidPresent,
         binField: 'curfbin',
-        passBins: [1, 193],
+        passBins: [1],
+        passRule: 'curfbin 1 or 1xx (100–199)',
       },
       filters: snap.filters,
       kpis: {
@@ -91,6 +95,7 @@ export async function GET(req: Request) {
       binParetoWeekly: periods.binParetoWeekly,
       binParetoMonthly: periods.binParetoMonthly,
       binsOverall: periods.binsOverall,
+      binsFailOverall: periods.binsFailOverall,
       hardware: {
         tiuid: hardwareAnalysis(filtered, 'tiuid'),
       },

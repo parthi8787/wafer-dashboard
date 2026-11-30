@@ -9,11 +9,21 @@ Pure **class** data. Place export files in this folder and select them in the Bi
 | `lotid` | Lot (lots ending `EN` / `CR` are **removed** from analysis) |
 | `enddate` | Test date |
 | `prgnm` | Test program (TP) — program-family ticks match `X88` / `FP88` inside this string |
-| `curfbin` | Class **hard** bin (pass = `193`, also accepts `1`) |
+| `curfbin` | Class **hard** bin — pass = any **3-digit `1xx`** (100–199), collapsed to **Bin 1** on share charts |
+| `lcode` | Temp/op: `6261` = CHOT, `6212` = CCOLD |
 | `tiuid` | **Hardware part** for HW ↔ bin commonality |
 | `siteid` | Optional site id |
 
 `curibin` is only a fallback if `curfbin` is missing. Heavy columns (`tfail`, …) are ignored.
+
+## Pass / fail on charts
+
+- Passing: curfbin `1` or `100–199` → chart series **Bin 1 (passing bins)**
+- Fail pareto / fail series: all other curfbins (1xx removed as fails)
+
+## Temp filter
+
+UI checkboxes: **CHOT** (`lcode` 6261), **CCOLD** (`lcode` 6212).
 
 ## Program family filter
 

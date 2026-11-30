@@ -893,6 +893,16 @@ a {
   gap: 8px 10px;
 }
 
+.ba-fp-checks-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ba-fp-sub {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.75rem;
+}
+
 .ba-fp-check {
   display: flex;
   align-items: center;

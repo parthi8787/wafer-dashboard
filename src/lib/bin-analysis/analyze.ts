@@ -1,4 +1,4 @@
-import { isPassBin, type ClassUnitRow } from './types'
+import { chartBinId, isPassBin, type ClassUnitRow } from './types'
 import {
   formatMonthLabel,
   formatQuarterLabel,
@@ -44,7 +44,9 @@ function primaryTp(tpCounts: Record<string, number>): string {
 function addUnit(agg: PeriodAgg, u: ClassUnitRow) {
   agg.units += 1
   if (isPassBin(u.classBin)) agg.pass += 1
-  agg.binCounts[String(u.classBin)] = (agg.binCounts[String(u.classBin)] || 0) + 1
+  // Collapse all 1xx pass hardbins into chart Bin 1 (passing bins)
+  const chartBin = chartBinId(u.classBin)
+  agg.binCounts[String(chartBin)] = (agg.binCounts[String(chartBin)] || 0) + 1
   if (u.prgnm) agg.tpCounts[u.prgnm] = (agg.tpCounts[u.prgnm] || 0) + 1
 }
 
@@ -89,7 +91,8 @@ export function buildPeriodSummaries(units: ClassUnitRow[]) {
     addUnit(byWeek.get(wk)!, u)
     addUnit(byMonth.get(mk)!, u)
     addUnit(byQuarter.get(qk)!, u)
-    binTotals.set(String(u.classBin), (binTotals.get(String(u.classBin)) || 0) + 1)
+    const chartBin = chartBinId(u.classBin)
+    binTotals.set(String(chartBin), (binTotals.get(String(chartBin)) || 0) + 1)
   }
 
   const weekly = [...byWeek.values()]
@@ -123,14 +126,20 @@ export function buildPeriodSummaries(units: ClassUnitRow[]) {
     }
   }
 
-  const toParetoPeriod = (p: PeriodAgg) => ({
+  const toSharePeriod = (p: PeriodAgg) => ({
     key: p.key,
     label: p.label,
     dies: p.units,
     yieldDenom: p.units,
     pass: p.pass,
+    // Include Bin 1 (collapsed pass) + fail bins
     bins: topBins(p.binCounts, 40),
   })
+
+  // Fail-only overall ranking (no 1xx / Bin 1) for fail pareto context
+  const failOnlyTotals = Object.fromEntries(
+    [...binTotals.entries()].filter(([bin]) => Number(bin) !== 1 && !isPassBin(Number(bin))),
+  )
 
   return {
     weekly,
@@ -138,11 +147,14 @@ export function buildPeriodSummaries(units: ClassUnitRow[]) {
     actualColumns,
     binParetoWeekly: [...byWeek.values()]
       .sort((a, b) => a.key.localeCompare(b.key))
-      .map(toParetoPeriod),
+      .map(toSharePeriod),
     binParetoMonthly: [...byMonth.values()]
       .sort((a, b) => a.key.localeCompare(b.key))
-      .map(toParetoPeriod),
+      .map(toSharePeriod),
+    /** Share chart overall: Bin 1 (all 1xx pass) + top fail bins */
     binsOverall: topBins(Object.fromEntries(binTotals.entries()), 10),
+    /** Fail bins only (1xx removed) */
+    binsFailOverall: topBins(failOnlyTotals, 10),
   }
 }
 

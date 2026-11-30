@@ -14,6 +14,23 @@ export interface ClassUnitRow {
   testedAt: string
   /** YYYY-MM-DD derived from testedAt */
   endDay: string
+  /**
+   * True when CSV `tfail` contains fail code 54870700 (E400G EDC).
+   * Full tfail payload is not retained after parse.
+   */
+  hasE400gEdcFail: boolean
+}
+
+/** Fail code inside tfail array for E400G EDC fallout charts. */
+export const E400G_EDC_TFAIL_CODE = '54870700'
+
+/** Whole-token match so 54870700 does not hit 154870700 / 548707001. */
+export function tfailHasCode(tfailRaw: unknown, code: string): boolean {
+  if (tfailRaw == null || tfailRaw === '') return false
+  const text = String(tfailRaw)
+  if (!text.includes(code)) return false
+  const re = new RegExp(`(?<!\\d)${code}(?!\\d)`)
+  return re.test(text)
 }
 
 export interface BinAnalysisFiltersMeta {

@@ -14,7 +14,11 @@ Pure **class** data. Place export files in this folder and select them in the Bi
 | `tiuid` | **Hardware part** for HW ↔ bin commonality |
 | `siteid` | Optional site id |
 
-`curibin` is only a fallback if `curfbin` is missing. Heavy columns (`tfail`, …) are ignored.
+`curibin` is only a fallback if `curfbin` is missing. `tfail` is scanned for code `54870700` (E400G EDC) then discarded — full payload is not stored.
+
+## E400G EDC (Bin Analysis)
+
+Charts **E400G EDC fallouts for FP88** count units whose `tfail` contains **54870700**, restricted to **FP88** programs only (weekly / monthly qty + fallout %).
 
 ## Pass / fail on charts
 

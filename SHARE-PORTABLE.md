@@ -27,6 +27,12 @@ Send that zip (USB, email, Teams, shared drive).
 
 No GitHub, no Python, no Cursor, no manual Node install, no `npm install` on their PC.
 
+## Updates from OneDrive
+
+You publish overwrites to OneDrive folder **wafer dashboard** (see `ONEDRIVE-PUBLISH.md`).
+
+Coworkers run **`UPDATE-DASHBOARD.bat`** to overwrite their app with the new zip (CSV data kept).
+
 ## CSV format (class)
 
 `lotid, enddate, prgnm, curfbin, lcode, tiuid, …`

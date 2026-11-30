@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "start": "next start --port 5173",
     "lint": "eslint",
-    "pack:portable": "node scripts/pack-portable.mjs"
+    "pack:portable": "node scripts/pack-portable.mjs",
+    "publish:onedrive": "node scripts/publish-onedrive.mjs"
   },
   "dependencies": {
     "date-fns": "^4.4.0",

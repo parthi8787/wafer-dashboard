@@ -11,6 +11,14 @@
 run-v0.0.bat
 ```
 
+## Pull latest code only (keep local CSV)
+
+```bat
+pull-main.bat
+```
+
+Runs `git checkout main` + `git pull origin main`, then restores your local `data\**\*.csv` so exports are not overwritten.
+
 ## Run latest (main)
 
 ```bat

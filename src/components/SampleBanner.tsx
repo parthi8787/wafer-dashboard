@@ -7,8 +7,8 @@ export function SampleBanner({
 }) {
   const title =
     kind === 'probe'
-      ? 'Showing sample probe CSV'
-      : 'Showing class CSV'
+      ? 'Showing sample probe CSV (Sort Yield)'
+      : 'Showing class CSV (Class Yield / Bin Analysis)'
   const body =
     detail ||
     (kind === 'probe'

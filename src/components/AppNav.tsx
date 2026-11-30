@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const LINKS = [
-  { href: '/', label: 'Bin analysis' },
-  { href: '/probe', label: 'Probe Actuals' },
+  { href: '/', label: 'Class Yield' },
+  { href: '/probe', label: 'Sort Yield' },
+  { href: '/bins', label: 'Bin Analysis' },
 ] as const
 
 export function AppNav() {

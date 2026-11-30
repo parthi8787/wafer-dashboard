@@ -217,10 +217,10 @@ export function ProbeDashboard() {
       <header className="topbar">
         <div className="brand-block">
           <div className="brand">
-            Wafer<span>Probe</span>
+            Sort<span>Yield</span>
           </div>
           <p className="brand-sub">
-            v0.1 · SDS, SDT, and SDE on one page · Yield: SDS = all dies; SDT/SDE exclude
+            Probe / sort yield · SDS, SDT, and SDE · Yield: SDS = all dies; SDT/SDE exclude
             bin 93 · Avg TT on good bin only
           </p>
         </div>

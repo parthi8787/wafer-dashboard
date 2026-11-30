@@ -18,7 +18,29 @@ import { spawnSync } from 'node:child_process'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
 const configPath = path.join(root, 'onedrive-publish.config.json')
-const config = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+let config
+try {
+  config = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+} catch (err) {
+  console.error(`Invalid JSON in ${configPath}`)
+  console.error(err.message)
+  console.error(`
+Windows paths in JSON must use double backslashes or forward slashes.
+
+Wrong:
+  "localSyncFolder": "C:\\Users\\you\\wafer-dashboard"
+
+Right (OneDrive folder, not the git repo):
+  "localSyncFolder": "C:\\\\Users\\\\parthiban.parumjoth\\\\OneDrive - Altera\\\\wafer dashboard"
+or:
+  "localSyncFolder": "C:/Users/parthiban.parumjoth/OneDrive - Altera/wafer dashboard"
+`)
+  process.exit(1)
+}
+if (config.localSyncFolder) {
+  // Accept "C:/..." or "C:\\..."
+  config.localSyncFolder = String(config.localSyncFolder).replace(/\//g, path.sep)
+}
 
 const zipName = config.zipName || 'wafer-dashboard-portable.zip'
 const folderName = config.oneDriveFolder || 'wafer dashboard'

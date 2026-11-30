@@ -12,7 +12,7 @@ export function SampleBanner({
   const body =
     detail ||
     (kind === 'probe'
-      ? 'Drop your probe CSV into data/probe/ then pick it from the file dropdown and Load. Only lots starting with M are kept.'
+      ? 'Drop your probe CSV into data/probe/ then pick it from the file dropdown and Load. Lots ending EN/CR are excluded.'
       : 'Drop class exports into data/bin-analysis/ (lotid, enddate, prgnm, curfbin, tiuid). Only lots starting with M are kept (EN/CR still dropped). HW uses tiuid. Program family = FP88/X88 inside TP name.')
 
   return (

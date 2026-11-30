@@ -28,6 +28,7 @@ data/*.sqlite
 data/*.sqlite-*
 artifacts/
 _csv_keep/
+runtime/
 
 # debug
 npm-debug.log*

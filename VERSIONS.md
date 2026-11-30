@@ -17,7 +17,7 @@ run-v0.0.bat
 npm run pack:portable
 ```
 
-Zip `dist\wafer-dashboard-portable\` and send it. They only need Node.js LTS + their CSVs. See `SHARE-PORTABLE.md`.
+Zip `dist\wafer-dashboard-portable\` and send it. Recipients double-click `START-DASHBOARD.bat` (auto-downloads Node LTS if needed). See `SHARE-PORTABLE.md`.
 
 ## Pull latest code only (keep local CSV)
 

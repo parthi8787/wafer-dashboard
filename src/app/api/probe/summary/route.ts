@@ -8,6 +8,7 @@ import {
 } from '@/lib/probe/lcode'
 import {
   formatMonthLabel,
+  appendFiscalQuarterColumns,
   formatQuarterLabel,
   formatWeekLabel,
   monthKeyFromDay,
@@ -188,34 +189,7 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => a.key.localeCompare(b.key))
     .map(finalizePeriod)
 
-  const actualColumns: Array<{
-    key: string
-    label: string
-    kind: 'month' | 'quarter'
-    wafers: number
-    yieldPct: number
-    avgTtime: number
-    tpName: string
-  }> = []
-  for (const m of monthly) {
-    actualColumns.push({ ...m, kind: 'month' })
-    const monthNum = Number(m.key.slice(5, 7))
-    if (monthNum % 3 === 0) {
-      const q = quarterly.find((x) => x.key === `${m.key.slice(0, 4)}-Q${monthNum / 3}`)
-      if (q) actualColumns.push({ ...q, kind: 'quarter' })
-    }
-  }
-  if (monthly.length) {
-    const last = monthly[monthly.length - 1]
-    const monthNum = Number(last.key.slice(5, 7))
-    if (monthNum % 3 !== 0) {
-      const qKey = `${last.key.slice(0, 4)}-Q${Math.ceil(monthNum / 3)}`
-      const q = quarterly.find((x) => x.key === qKey)
-      if (q && !actualColumns.some((c) => c.key === q.key)) {
-        actualColumns.push({ ...q, kind: 'quarter' })
-      }
-    }
-  }
+  const actualColumns = appendFiscalQuarterColumns(monthly, quarterly)
 
   // Bin 93 hidden from pareto on SDS/SDT/SDE (and All). Yield still SDS=all, SDT/SDE−93.
   const hideBins = paretoExcludeBins(lcode)

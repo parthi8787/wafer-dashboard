@@ -5,6 +5,7 @@ import {
   type ClassUnitRow,
 } from './types'
 import {
+  appendFiscalQuarterColumns,
   formatMonthLabel,
   formatQuarterLabel,
   formatWeekLabel,
@@ -110,26 +111,7 @@ export function buildPeriodSummaries(units: ClassUnitRow[]) {
     .sort((a, b) => a.key.localeCompare(b.key))
     .map(finalizePeriod)
 
-  const actualColumns: Array<PeriodRow & { kind: 'month' | 'quarter' }> = []
-  for (const m of monthly) {
-    actualColumns.push({ ...m, kind: 'month' })
-    const monthNum = Number(m.key.slice(5, 7))
-    if (monthNum % 3 === 0) {
-      const q = quarterly.find((x) => x.key === `${m.key.slice(0, 4)}-Q${monthNum / 3}`)
-      if (q) actualColumns.push({ ...q, kind: 'quarter' })
-    }
-  }
-  if (monthly.length) {
-    const last = monthly[monthly.length - 1]
-    const monthNum = Number(last.key.slice(5, 7))
-    if (monthNum % 3 !== 0) {
-      const qKey = `${last.key.slice(0, 4)}-Q${Math.ceil(monthNum / 3)}`
-      const q = quarterly.find((x) => x.key === qKey)
-      if (q && !actualColumns.some((c) => c.key === q.key)) {
-        actualColumns.push({ ...q, kind: 'quarter' })
-      }
-    }
-  }
+  const actualColumns = appendFiscalQuarterColumns(monthly, quarterly)
 
   const toSharePeriod = (p: PeriodAgg) => ({
     key: p.key,

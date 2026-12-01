@@ -155,9 +155,7 @@ export function BinFalloutDashboard() {
         setConfig(cfg)
         const files = cfg.availableFiles || []
         const prefer =
-          files.find((f) => f.label === 'class-units.csv') ||
-          files.find((f) => /pparumjo/i.test(f.label)) ||
-          files[0]
+          files.find((f) => f.label === 'class-units.csv') || files[0]
         setPathInput(prefer?.value || DEFAULT_PATH)
         if (prefer?.value) {
           await request('/api/bin-analysis/config', {

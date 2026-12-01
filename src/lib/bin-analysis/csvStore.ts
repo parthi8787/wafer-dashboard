@@ -13,12 +13,11 @@ import {
   tfailHasCode,
 } from './types'
 
-/** Default class export (OneDrive sync target). Prefer any existing file on load. */
+/** Default class export (OneDrive sync target). Never require legacy sample names. */
 const DEFAULT_REL = 'data/bin-analysis/class-units.csv'
 
 const FALLBACK_RELS = [
   DEFAULT_REL,
-  'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv',
   'data/bin-analysis/class-gdr-dies.csv',
 ]
 
@@ -185,19 +184,21 @@ class BinAnalysisStore {
     if (this.snapshot.loaded && !this.snapshot.error) return this.snapshot
     if (this.loadPromise) return this.loadPromise
 
+    // Prefer whatever CSVs are actually on disk (class-units first).
     const candidates: string[] = []
     if (process.env.BIN_ANALYSIS_CSV_PATH) {
       candidates.push(process.env.BIN_ANALYSIS_CSV_PATH)
     }
-    candidates.push(...FALLBACK_RELS)
     try {
       const { listCsvFiles } = await import('@/lib/listCsvFiles')
-      for (const f of listCsvFiles('bin-analysis')) {
-        candidates.push(f.value)
-      }
+      const files = listCsvFiles('bin-analysis')
+      const preferred = files.find((f) => f.label === 'class-units.csv')
+      if (preferred) candidates.push(preferred.value)
+      for (const f of files) candidates.push(f.value)
     } catch {
       /* ignore listing errors */
     }
+    candidates.push(...FALLBACK_RELS)
 
     const seen = new Set<string>()
     for (const rel of candidates) {
@@ -212,8 +213,13 @@ class BinAnalysisStore {
       }
     }
 
-    // Nothing on disk — surface a clear error against the preferred default.
-    return this.loadFromPath(resolveCsvPath(DEFAULT_REL))
+    this.snapshot = {
+      ...emptySnapshot(),
+      csvPath: resolveCsvPath(DEFAULT_REL),
+      error:
+        'No class CSV found in data/bin-analysis. Expected class-units.csv. Run start_dashboard.bat to sync from OneDrive, then click Load.',
+    }
+    return this.snapshot
   }
 
   async loadFromPath(csvPathInput: string) {

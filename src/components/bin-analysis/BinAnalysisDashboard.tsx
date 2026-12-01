@@ -190,10 +190,9 @@ export function BinAnalysisDashboard() {
         setConfig(cfg)
         const files = cfg.availableFiles || []
         const prefer =
-          files.find((f) => f.label === 'class-units.csv') ||
-          files.find((f) => /pparumjo/i.test(f.label)) ||
-          files[0]
+          files.find((f) => f.label === 'class-units.csv') || files[0]
         setPathInput(prefer?.value || DEFAULT_PATH)
+        // Always bind the preferred on-disk CSV (ignore stale missing-file errors).
         if (prefer?.value) {
           await request('/api/bin-analysis/config', {
             method: 'POST',
@@ -202,6 +201,9 @@ export function BinAnalysisDashboard() {
           })
           const cfg2 = await request<Config>('/api/bin-analysis/config')
           setConfig(cfg2)
+          if (cfg2.error) setError(cfg2.error)
+        } else if (cfg.error) {
+          setError(cfg.error)
         }
         await loadSummary(EMPTY)
       } catch (err) {

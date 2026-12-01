@@ -9,7 +9,16 @@ export const runtime = 'nodejs'
 
 export async function GET() {
   const store = getBinAnalysisStore()
-  const snap = await store.ensureLoaded()
+  let snap = await store.ensureLoaded()
+  const availableFiles = listCsvFiles('bin-analysis')
+
+  // If auto-load failed but files exist (e.g. stale error), load class-units / first CSV.
+  if ((!snap.loaded || snap.error) && availableFiles.length) {
+    const prefer =
+      availableFiles.find((f) => f.label === 'class-units.csv') || availableFiles[0]
+    snap = await store.loadFromPath(prefer.value)
+  }
+
   return NextResponse.json({
     csvPath: snap.csvPath,
     defaultPath: DEFAULT_BIN_ANALYSIS_CSV,
@@ -21,7 +30,7 @@ export async function GET() {
     fileBytes: snap.fileBytes,
     loadedAt: snap.loadedAt,
     error: snap.error,
-    availableFiles: listCsvFiles('bin-analysis'),
+    availableFiles,
   })
 }
 

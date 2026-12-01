@@ -24,7 +24,7 @@ npm run dev
 
 Open http://localhost:5173
 
-**Windows (no git pull):** double-click `start-dashboard.bat` — starts the existing build only. Use `pull-csv-and-start.bat` to copy latest `wafer-data.csv` + `class-units.csv` from OneDrive then start. Use `update-and-start.bat` when you want git pull + rebuild.
+**Windows (no git pull):** `start-dashboard.bat` starts the existing build. `pull-csv-and-start.bat` syncs `wafer-data.csv` + `class-units.csv` from OneDrive then starts. **Share with coworkers:** `npm run pack:portable` → see `SETUP-FOR-OTHER-USERS.txt` / `SHARE-PORTABLE.md` (`PULL-CSV-AND-START.bat` in the zip). Use `update-and-start.bat` for git pull + rebuild.
 
 ### Data files (under `data/`)
 

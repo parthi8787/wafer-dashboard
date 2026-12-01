@@ -12,7 +12,9 @@ Whenever you add a feature and push to **main**, publish a new portable zip to:
 | `wafer-data.csv` | [probe](https://altera-my.sharepoint.com/my?id=%2Fpersonal%2Fparthiban%5Fparumjothee%5Faltera%5Fcom%2FDocuments%2Fwafer%20dashboard%2Fprobe&viewid=50512479%2Dc164%2D4c78%2D8330%2D3b463eba4ce9) |
 | `class-units.csv` | [bin-analysis](https://altera-my.sharepoint.com/personal/parthiban_parumjothee_altera_com/Documents/wafer%20dashboard/bin-analysis?web=1) |
 
-On a PC with OneDrive sync, double-click **`pull-csv-and-start.bat`** to copy those CSVs into `data\` and start the dashboard (**no git pull**).
+On a PC with OneDrive sync, double-click **`pull-csv-and-start.bat`** (git checkout) or **`PULL-CSV-AND-START.bat`** (portable zip) to copy those CSVs into `data\` and start the dashboard (**no git pull**).
+
+**Other users:** share the OneDrive folder + portable zip; they set `localSyncFolder` once in `onedrive-data.config.json`. Full steps: `SETUP-FOR-OTHER-USERS.txt`.
 
 Target file for portable zip publish (always **overwrite**):  
 `wafer-dashboard-portable.zip`

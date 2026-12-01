@@ -56,14 +56,16 @@ Starts the dashboard already on this PC (uses existing `.next` build; builds onc
 pull-csv-and-start.bat
 ```
 
-Copies latest files from the synced OneDrive folder **wafer dashboard**:
+Uses `sync-csv-from-onedrive.bat` then starts the app. Copies:
 
 | OneDrive path | Local path |
 |---------------|------------|
 | `probe\wafer-data.csv` | `data\probe\wafer-data.csv` |
 | `bin-analysis\class-units.csv` | `data\bin-analysis\class-units.csv` |
 
-Then starts like `start-dashboard.bat` (no git pull). Requires the OneDrive client sync for those folders, or set `WAFER_ONEDRIVE_FOLDER` / `localSyncFolder` in `onedrive-publish.config.json`.
+**Deploy to other users:** `npm run pack:portable` (includes `PULL-CSV-AND-START.bat` + `onedrive-data.config.json`). See `SETUP-FOR-OTHER-USERS.txt` and `SHARE-PORTABLE.md`.
+
+Per-PC setup: set `localSyncFolder` in `onedrive-data.config.json`, or `WAFER_ONEDRIVE_FOLDER`.
 
 **Note:** `run-v0.0.bat` opens the **frozen old** Version 0.0 — not the latest dashboard.
 

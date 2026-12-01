@@ -1,7 +1,7 @@
 # Share the dashboard (no Git / Cursor / Python)
 
-Make a zip that coworkers can run with their CSV files.  
-`START-DASHBOARD.bat` auto-downloads Node.js LTS on first run if needed.
+Make a zip that coworkers can run with OneDrive CSVs (or dropped files).  
+`START-DASHBOARD.bat` / `PULL-CSV-AND-START.bat` auto-download Node.js LTS on first run if needed.
 
 ## You (once, on a machine with Node)
 
@@ -11,19 +11,43 @@ npm install
 npm run pack:portable
 ```
 
-Then zip the folder:
+Then either:
 
-`dist\wafer-dashboard-portable\`
+- Zip `dist\wafer-dashboard-portable\` and send it, **or**
+- Run `publish-to-onedrive.bat` so `wafer-dashboard-portable.zip` lands in OneDrive
 
-Send that zip (USB, email, Teams, shared drive).
+Also share the OneDrive **wafer dashboard** data folders (so they can sync CSVs):
+
+| File | Folder |
+|------|--------|
+| `wafer-data.csv` | `wafer dashboard\probe\` |
+| `class-units.csv` | `wafer dashboard\bin-analysis\` |
+
+See `SETUP-FOR-OTHER-USERS.txt` and `ONEDRIVE-PUBLISH.md`.
 
 ## They (coworkers)
 
+### Recommended (OneDrive CSV sync)
+
+1. Unzip `wafer-dashboard-portable` anywhere  
+2. Open the shared SharePoint folders → **Add shortcut to My files** (or Sync)  
+3. Edit `onedrive-data.config.json` once:
+
+```json
+"localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
+```
+
+4. Double-click **`PULL-CSV-AND-START.bat`**  
+   - Copies CSVs into `data\`  
+   - Starts http://localhost:5173  
+   - First run may download portable Node LTS  
+
+### Manual CSV drop
+
 1. Unzip the folder  
 2. Drop class CSVs into `data\bin-analysis\`  
-3. Double-click **`START-DASHBOARD.bat`**  
-   - First run downloads **Node.js LTS** from nodejs.org into `runtime\node\` if Node is not already installed  
-4. Browser → http://localhost:5173 → pick CSV → **Load**
+3. Drop probe CSVs into `data\probe\`  
+4. Double-click **`START-DASHBOARD.bat`**
 
 No GitHub, no Python, no Cursor, no manual Node install, no `npm install` on their PC.
 

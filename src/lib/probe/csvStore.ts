@@ -207,7 +207,9 @@ function parseCsvIntoState(csvPath: string) {
         if (isExcludedSuffixLot(row.lotid)) return
 
         rowCount += 1
-        const id = `${row.lotid}|${row.wafscribe}`
+        // One physical scribe can appear at SDS / SDT / SDE — keep flows separate
+        // so SDS GDPW = SDS pass ÷ SDS wafers (not mixed with later flows).
+        const id = `${row.lotid}|${row.wafscribe}|${row.lcode || ''}`
         let wafer = waferById.get(id)
         if (!wafer) {
           wafer = emptyWafer(id, row)

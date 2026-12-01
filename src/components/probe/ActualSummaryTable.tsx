@@ -93,12 +93,12 @@ export function ActualSummaryTable({
             )}
             <tr>
               <th className="actual-row-label">
-                {metric === 'gdpw' ? 'GDPW' : 'Yield'}
+                {metric === 'gdpw' ? 'SDS GDPW' : 'Yield'}
               </th>
               {columns.map((c) => (
                 <td key={`${c.key}-y`} className="actual-yield">
                   {metric === 'gdpw'
-                    ? fmtNum(c.gdpw ?? (c.wafers ? 0 : NaN), 1)
+                    ? fmtNum(c.gdpw ?? (c.wafers ? 0 : NaN), 0)
                     : `${fmtNum(c.yieldPct, 1)}%`}
                 </td>
               ))}
@@ -118,7 +118,7 @@ export function ActualSummaryTable({
         {hideAvgTt
           ? 'Yield = pass ÷ units · Volume = class units tested'
           : metric === 'gdpw'
-            ? 'GDPW = good dies (curibin 1) ÷ wafers · Avg TT on good bin only · Pareto: bin 93 hidden'
+            ? 'SDS GDPW = passing dies (curibin 1) ÷ wafers · Avg TT on good bin only · Pareto: bin 93 hidden'
             : 'Avg TT = mean ttime on good bin (curibin 1) only · Yield: SDT/SDE = pass ÷ (dies − bin 93) · Pareto: bin 93 hidden on SDS/SDT/SDE'}
         {showTp ? ' · TP name = test program (prgnm)' : ''}
       </p>

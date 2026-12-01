@@ -56,7 +56,7 @@ Starts the dashboard already on this PC (uses existing `.next` build; builds onc
 pull-csv-and-start.bat
 ```
 
-Uses `sync-csv-from-onedrive.bat` then starts the app. Copies:
+Uses `sync-csv-from-onedrive.bat`, installs portable Node LTS via `ENSURE-NODE.bat` if needed, then starts the app. Copies:
 
 | OneDrive path | Local path |
 |---------------|------------|

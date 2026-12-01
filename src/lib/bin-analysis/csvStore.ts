@@ -217,7 +217,7 @@ class BinAnalysisStore {
       ...emptySnapshot(),
       csvPath: resolveCsvPath(DEFAULT_REL),
       error:
-        'No class CSV found in data/bin-analysis. Expected class-units.csv. Run start_dashboard.bat to sync from OneDrive, then click Load.',
+        'No class CSV found in data/bin-analysis. Expected class-units.csv. Run start_dashboard.bat to sync from OneDrive.',
     }
     return this.snapshot
   }

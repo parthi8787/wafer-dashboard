@@ -41,15 +41,13 @@ type FilterMeta = {
   prgnms: string[]
 }
 
-type CsvFileOption = { value: string; label: string; bytes: number }
-
 type Config = {
   csvPath: string | null
   loaded: boolean
   rowCount: number
   fileBytes: number
   loadedAt: string | null
-  availableFiles?: CsvFileOption[]
+  error?: string | null
 }
 
 type FilterState = {
@@ -88,7 +86,6 @@ const EMPTY_FILTERS: FilterState = {
 type FlowMap = Record<string, FlowSummary | null>
 
 export function ProbeDashboard() {
-  const [pathInput, setPathInput] = useState(DEFAULT_PATH)
   const [config, setConfig] = useState<Config | null>(null)
   const [filterMeta, setFilterMeta] = useState<FilterMeta>({
     lotids: [],
@@ -99,7 +96,6 @@ export function ProbeDashboard() {
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS)
   const [periodView, setPeriodView] = useState<'monthly' | 'weekly'>('monthly')
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [applied, setApplied] = useState<FilterState>(EMPTY_FILTERS)
   const skipAutoApply = useRef(true)
@@ -153,16 +149,15 @@ export function ProbeDashboard() {
   useEffect(() => {
     ;(async () => {
       try {
+        // Prefer default wafer-data.csv, then fall back to server auto-load.
+        await request('/api/probe/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csvPath: DEFAULT_PATH }),
+        }).catch(() => null)
         const cfg = await request<Config>('/api/probe/config')
         setConfig(cfg)
-        const files = cfg.availableFiles || []
-        const match = files.find(
-          (f) =>
-            cfg.csvPath?.endsWith(`/${f.label}`) ||
-            cfg.csvPath?.endsWith(f.value) ||
-            cfg.csvPath?.includes(`/${f.value}`),
-        )
-        setPathInput(match?.value || files[0]?.value || DEFAULT_PATH)
+        if (cfg.error) setError(cfg.error)
         await loadSummaries(EMPTY_FILTERS)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -181,41 +176,6 @@ export function ProbeDashboard() {
     }, 150)
     return () => clearTimeout(t)
   }, [filters, loadSummaries])
-
-  async function onLoadPath() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/probe/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csvPath: pathInput.trim() }),
-      })
-      const cfg = await request<Config>('/api/probe/config')
-      setConfig(cfg)
-      setFilters(EMPTY_FILTERS)
-      await loadSummaries(EMPTY_FILTERS)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function onReload() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/probe/reload', { method: 'POST' })
-      const cfg = await request<Config>('/api/probe/config')
-      setConfig(cfg)
-      await loadSummaries(filters)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const sds = flows[SDS_LCODE]
   const sdt = flows[SDT_LCODE]
@@ -238,6 +198,9 @@ export function ProbeDashboard() {
           <p className="brand-sub">
             Probe / sort · SDS GDPW = pass ÷ wafers · SDT/SDE = yield % · Avg GDPW =
             SDS×SDT×SDE · Avg TT on good bin only
+            {config?.loaded
+              ? ` · ${fmt(config.rowCount)} rows from wafer-data.csv`
+              : ''}
           </p>
         </div>
         <AppNav />
@@ -280,38 +243,10 @@ export function ProbeDashboard() {
 
       <SampleBanner kind="probe" />
 
-      <section className="panel panel-pad probe-path-bar">
-        <label className="probe-field">
-          <span>Probe CSV file</span>
-          <select
-            value={pathInput}
-            onChange={(e) => setPathInput(e.target.value)}
-            disabled={busy || !(config?.availableFiles?.length)}
-          >
-            {(config?.availableFiles?.length
-              ? config.availableFiles
-              : [{ value: DEFAULT_PATH, label: 'wafer-data.csv', bytes: 0 }]
-            ).map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-                {f.bytes
-                  ? ` (${(f.bytes / (1024 * 1024)).toFixed(1)} MB)`
-                  : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="btn-primary" onClick={onLoadPath} disabled={busy}>
-          Load
-        </button>
-        <button type="button" className="btn-secondary" onClick={onReload} disabled={busy}>
-          Reload
-        </button>
-      </section>
       <div className="probe-meta mono">
         {config?.loaded
-          ? `Loaded ${fmt(config.rowCount)} rows · ${(config.fileBytes / (1024 * 1024)).toFixed(1)} MB`
-          : 'Default sample: data/probe/wafer-data.csv'}
+          ? `${fmt(config.rowCount)} rows · ${(config.fileBytes / (1024 * 1024)).toFixed(1)} MB · wafer-data.csv`
+          : 'Auto-loading data/probe/wafer-data.csv…'}
         {config?.loadedAt ? ` · refreshed ${new Date(config.loadedAt).toLocaleString()}` : ''}
         {loading ? ' · updating…' : ''}
       </div>

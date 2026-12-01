@@ -68,15 +68,13 @@ type Summary = {
   commonality: Commonality
 }
 
-type CsvFileOption = { value: string; label: string; bytes: number }
-
 type Config = {
   csvPath: string | null
   loaded: boolean
   rowCount: number
   fileBytes: number
   loadedAt: string | null
-  availableFiles?: CsvFileOption[]
+  error?: string | null
 }
 
 type Filters = {
@@ -123,12 +121,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export function SortBinAnalysisDashboard() {
-  const [pathInput, setPathInput] = useState(DEFAULT_PATH)
   const [config, setConfig] = useState<Config | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [filters, setFilters] = useState<Filters>(EMPTY)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const loadSummary = useCallback(async (next: Filters) => {
@@ -162,19 +158,14 @@ export function SortBinAnalysisDashboard() {
   useEffect(() => {
     ;(async () => {
       try {
+        await request('/api/probe/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csvPath: DEFAULT_PATH }),
+        }).catch(() => null)
         const cfg = await request<Config>('/api/probe/config')
         setConfig(cfg)
-        const files = cfg.availableFiles || []
-        const prefer =
-          files.find((f) => f.label === 'wafer-data.csv') || files[0]
-        setPathInput(prefer?.value || DEFAULT_PATH)
-        if (prefer?.value) {
-          await request('/api/probe/config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ csvPath: prefer.value }),
-          })
-        }
+        if (cfg.error) setError(cfg.error)
         await loadSummary(EMPTY)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -182,40 +173,6 @@ export function SortBinAnalysisDashboard() {
       }
     })()
   }, [loadSummary])
-
-  async function onLoadPath() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/probe/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csvPath: pathInput }),
-      })
-      const cfg = await request<Config>('/api/probe/config')
-      setConfig(cfg)
-      await loadSummary(filters)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function onReload() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/probe/reload', { method: 'POST' })
-      const cfg = await request<Config>('/api/probe/config')
-      setConfig(cfg)
-      await loadSummary(filters)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const catalog = summary?.failBinCatalog || []
   const selectedBins =
@@ -231,7 +188,10 @@ export function SortBinAnalysisDashboard() {
             Sort<span>Bin Analysis</span>
           </div>
           <p className="brand-sub">
-            Fail-bin fallout · wafer-map commonality · SDS / SDT / SDE · probe CSV
+            Fail-bin fallout · wafer-map commonality · SDS / SDT / SDE
+            {config?.loaded
+              ? ` · ${fmt(config.rowCount)} rows from wafer-data.csv`
+              : ''}
           </p>
         </div>
         <AppNav />
@@ -239,40 +199,8 @@ export function SortBinAnalysisDashboard() {
 
       <SampleBanner
         kind="probe"
-        detail="Sort Bin Analysis uses probe/sort CSV. Pick fail bins and SDS/SDT/SDE flows for fallout charts and one commonality wafer map."
+        detail="Sort Bin Analysis uses data/probe/wafer-data.csv by default. Pick fail bins and SDS/SDT/SDE flows for fallout charts and one commonality wafer map."
       />
-
-      <section className="panel panel-pad probe-path-bar">
-        <label className="probe-field">
-          <span>Probe / sort CSV (data/probe)</span>
-          <select
-            value={pathInput}
-            onChange={(e) => setPathInput(e.target.value)}
-            disabled={busy || !(config?.availableFiles?.length)}
-          >
-            {(config?.availableFiles?.length
-              ? config.availableFiles
-              : [{ value: DEFAULT_PATH, label: 'wafer-data.csv', bytes: 0 }]
-            ).map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-                {f.bytes ? ` (${(f.bytes / 1024 / 1024).toFixed(1)} MB)` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="btn-primary" disabled={busy} onClick={onLoadPath}>
-          Load
-        </button>
-        <button type="button" className="btn-secondary" disabled={busy} onClick={onReload}>
-          Reload
-        </button>
-        <div className="probe-path-meta mono muted small">
-          {config?.loaded
-            ? `${fmt(config.rowCount)} rows · ${fmt((config.fileBytes || 0) / 1024 / 1024, 1)} MB`
-            : 'Not loaded'}
-        </div>
-      </section>
 
       {error && <div className="panel state error">{error}</div>}
 

@@ -153,14 +153,12 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export function BinAnalysisDashboard() {
-  const [pathInput, setPathInput] = useState(DEFAULT_PATH)
   const [config, setConfig] = useState<Config | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [filters, setFilters] = useState<Filters>(EMPTY)
   const [periodView, setPeriodView] = useState<'monthly' | 'weekly'>('monthly')
   const [section, setSection] = useState<'actuals' | 'hw'>('actuals')
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const loadSummary = useCallback(async (next: Filters) => {
@@ -192,20 +190,15 @@ export function BinAnalysisDashboard() {
         const files = cfg.availableFiles || []
         const prefer =
           files.find((f) => f.label === 'class-units.csv') || files[0]
-        setPathInput(prefer?.value || DEFAULT_PATH)
-        // Always bind the preferred on-disk CSV (ignore stale missing-file errors).
-        if (prefer?.value) {
-          await request('/api/bin-analysis/config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ csvPath: prefer.value }),
-          })
-          const cfg2 = await request<Config>('/api/bin-analysis/config')
-          setConfig(cfg2)
-          if (cfg2.error) setError(cfg2.error)
-        } else if (cfg.error) {
-          setError(cfg.error)
-        }
+        const csvPath = prefer?.value || DEFAULT_PATH
+        await request('/api/bin-analysis/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csvPath }),
+        })
+        const cfg2 = await request<Config>('/api/bin-analysis/config')
+        setConfig(cfg2)
+        if (cfg2.error) setError(cfg2.error)
         await loadSummary(EMPTY)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -214,41 +207,6 @@ export function BinAnalysisDashboard() {
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  async function onLoadPath() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/bin-analysis/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csvPath: pathInput.trim() }),
-      })
-      const cfg = await request<Config>('/api/bin-analysis/config')
-      setConfig(cfg)
-      setFilters(EMPTY)
-      await loadSummary(EMPTY)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function onReload() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/bin-analysis/reload', { method: 'POST' })
-      const cfg = await request<Config>('/api/bin-analysis/config')
-      setConfig(cfg)
-      await loadSummary(filters)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const weeklyCols = (summary?.weekly || []).map((r) => ({
     ...r,
@@ -264,47 +222,15 @@ export function BinAnalysisDashboard() {
           </div>
           <p className="brand-sub">
             Class yield · volume · TP · HW ↔ bin · Lots must start with M (EN/CR dropped)
+            {config?.loaded
+              ? ` · ${fmt(config.rowCount)} rows from class-units.csv`
+              : ''}
           </p>
         </div>
         <AppNav />
       </header>
 
       <SampleBanner kind="bin-analysis" />
-
-      <section className="panel panel-pad probe-path-bar">
-        <label className="probe-field">
-          <span>Class CSV (data/bin-analysis)</span>
-          <select
-            value={pathInput}
-            onChange={(e) => setPathInput(e.target.value)}
-            disabled={busy || !(config?.availableFiles?.length)}
-          >
-            {(config?.availableFiles?.length
-              ? config.availableFiles
-              : [{ value: DEFAULT_PATH, label: 'class-units.csv', bytes: 0 }]
-            ).map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-                {f.bytes ? ` (${(f.bytes / 1024).toFixed(0)} KB)` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="btn-primary" disabled={busy} onClick={onLoadPath}>
-          Load
-        </button>
-        <button type="button" className="btn-secondary" disabled={busy} onClick={onReload}>
-          Reload
-        </button>
-        <div className="probe-path-meta mono muted small">
-          {config?.loaded
-            ? `${fmt(config.rowCount)} rows · ${fmt((config.fileBytes || 0) / 1024, 1)} KB`
-            : 'Not loaded'}
-          {summary?.meta.excludedLotCount
-            ? ` · excluded ${summary.meta.excludedLotCount} non-M/EN/CR lot(s)`
-            : ''}
-        </div>
-      </section>
 
       {error && <div className="panel state error">{error}</div>}
 
@@ -588,9 +514,7 @@ export function BinAnalysisDashboard() {
           Class CSV location
         </h2>
         <p className="panel-meta" style={{ marginTop: 6 }}>
-          Drop files into <code className="mono">data/bin-analysis/</code> (e.g.{' '}
-          <code className="mono">C:\Users\…\wafer-dashboard\data\bin-analysis</code>), then
-          pick them from the dropdown. Columns:{' '}
+          Auto-loads <code className="mono">data/bin-analysis/class-units.csv</code>. Columns:{' '}
           <code className="mono">
             lotid, enddate, prgnm, curfbin, lcode, tiuid
           </code>

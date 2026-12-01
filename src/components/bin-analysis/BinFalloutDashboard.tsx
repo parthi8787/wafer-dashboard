@@ -69,6 +69,7 @@ type Config = {
   rowCount: number
   fileBytes: number
   loadedAt: string | null
+  error?: string | null
   availableFiles?: CsvFileOption[]
 }
 
@@ -112,12 +113,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export function BinFalloutDashboard() {
-  const [pathInput, setPathInput] = useState(DEFAULT_PATH)
   const [config, setConfig] = useState<Config | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [filters, setFilters] = useState<Filters>(EMPTY)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const loadSummary = useCallback(async (next: Filters) => {
@@ -156,14 +155,15 @@ export function BinFalloutDashboard() {
         const files = cfg.availableFiles || []
         const prefer =
           files.find((f) => f.label === 'class-units.csv') || files[0]
-        setPathInput(prefer?.value || DEFAULT_PATH)
-        if (prefer?.value) {
-          await request('/api/bin-analysis/config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ csvPath: prefer.value }),
-          })
-        }
+        const csvPath = prefer?.value || DEFAULT_PATH
+        await request('/api/bin-analysis/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csvPath }),
+        })
+        const cfg2 = await request<Config>('/api/bin-analysis/config')
+        setConfig(cfg2)
+        if (cfg2.error) setError(cfg2.error)
         await loadSummary(EMPTY)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -171,40 +171,6 @@ export function BinFalloutDashboard() {
       }
     })()
   }, [loadSummary])
-
-  async function onLoadPath() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/bin-analysis/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csvPath: pathInput }),
-      })
-      const cfg = await request<Config>('/api/bin-analysis/config')
-      setConfig(cfg)
-      await loadSummary(filters)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function onReload() {
-    setBusy(true)
-    setError(null)
-    try {
-      await request('/api/bin-analysis/reload', { method: 'POST' })
-      const cfg = await request<Config>('/api/bin-analysis/config')
-      setConfig(cfg)
-      await loadSummary(filters)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const catalog = summary?.failBinCatalog || summary?.binsFailOverall || []
   const selectedBins =
@@ -227,6 +193,9 @@ export function BinFalloutDashboard() {
           </div>
           <p className="brand-sub">
             Class fail-bin fallout · E400G · FP family · Lots must start with M
+            {config?.loaded
+              ? ` · ${fmt(config.rowCount)} rows from class-units.csv`
+              : ''}
           </p>
         </div>
         <AppNav />
@@ -236,41 +205,6 @@ export function BinFalloutDashboard() {
         kind="bin-analysis"
         detail="Focus fail bins only. Pick bins below, toggle FP families, and compare weekly vs monthly fallout %."
       />
-
-      <section className="panel panel-pad probe-path-bar">
-        <label className="probe-field">
-          <span>Class CSV (data/bin-analysis)</span>
-          <select
-            value={pathInput}
-            onChange={(e) => setPathInput(e.target.value)}
-            disabled={busy || !(config?.availableFiles?.length)}
-          >
-            {(config?.availableFiles?.length
-              ? config.availableFiles
-              : [{ value: DEFAULT_PATH, label: 'class-units.csv', bytes: 0 }]
-            ).map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-                {f.bytes ? ` (${(f.bytes / 1024).toFixed(0)} KB)` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="btn-primary" disabled={busy} onClick={onLoadPath}>
-          Load
-        </button>
-        <button type="button" className="btn-secondary" disabled={busy} onClick={onReload}>
-          Reload
-        </button>
-        <div className="probe-path-meta mono muted small">
-          {config?.loaded
-            ? `${fmt(config.rowCount)} rows · ${fmt((config.fileBytes || 0) / 1024, 1)} KB`
-            : 'Not loaded'}
-          {summary?.meta.excludedLotCount
-            ? ` · excluded ${summary.meta.excludedLotCount} non-M/EN/CR lot(s)`
-            : ''}
-        </div>
-      </section>
 
       {error && <div className="panel state error">{error}</div>}
 

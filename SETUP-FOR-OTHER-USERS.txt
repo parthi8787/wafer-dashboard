@@ -37,11 +37,15 @@ Coworker — first time
         "probeCsvUrl": "https://altera-my.sharepoint.com/..."
         "classCsvUrl": "https://altera-my.sharepoint.com/..."
 
-4. Double-click START-DASHBOARD.bat
+4. Double-click DOWNLOAD-CSV.bat once to verify CSVs sync (reads errors clearly).
+   Then START-DASHBOARD.bat
    - Copies/downloads the two CSVs into data\
    - Starts http://localhost:5173
    - First run may download portable Node.js LTS
    (PULL-CSV-AND-START.bat does the same.)
+
+Note: New portable zips already include wafer-data.csv + class-units.csv from
+publish time. START still refreshes them from OneDrive when sync is configured.
 
 Coworker — every day
 --------------------

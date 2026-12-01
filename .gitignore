@@ -37,6 +37,7 @@ yarn-error.log*
 
 # env files
 .env*.local
+onedrive-secrets.json
 
 # typescript
 next-env.d.ts

@@ -162,6 +162,7 @@ if (fs.existsSync(baDir)) {
 for (const name of [
   'ENSURE-NODE.bat',
   'download-node-lts.ps1',
+  'ensure-onedrive-config.ps1',
   'sync-csv-from-onedrive.bat',
   'sync-csv-from-onedrive.ps1',
   'start_dashboard.bat',
@@ -178,10 +179,10 @@ for (const name of [
 write(
   path.join(out, 'PULL-CSV-AND-START.bat'),
   `@echo off
-REM Same as START-DASHBOARD.bat (syncs OneDrive CSVs, then starts).
+REM Same as start_dashboard.bat (detect OneDrive path, sync CSVs, start).
 setlocal EnableExtensions
 cd /d "%~dp0"
-call "%~dp0START-DASHBOARD.bat"
+call "%~dp0start_dashboard.bat"
 `,
 )
 
@@ -195,6 +196,10 @@ echo.
 echo === Wafer Dashboard (portable) ===
 echo Syncs CSVs from OneDrive, then starts the app.
 echo.
+
+if exist "%~dp0ensure-onedrive-config.ps1" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0ensure-onedrive-config.ps1"
+)
 
 REM Pull latest CSVs from OneDrive (local sync and/or probeCsvUrl/classCsvUrl)
 if exist "%~dp0sync-csv-from-onedrive.bat" (

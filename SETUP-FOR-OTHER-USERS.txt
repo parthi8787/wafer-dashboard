@@ -28,23 +28,19 @@ Coworker — first time
      ...\wafer dashboard\probe\wafer-data.csv
      ...\wafer dashboard\bin-analysis\class-units.csv
 
-3. Edit onedrive-data.config.json in the unzipped folder (once), ONE of:
-
-   A) Synced folder:
-        "localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
-
-   B) Or paste SharePoint FILE share links (Share → Copy link on each CSV):
-        "probeCsvUrl": "https://altera-my.sharepoint.com/..."
-        "classCsvUrl": "https://altera-my.sharepoint.com/..."
-
-4. Double-click start_dashboard.bat
+3. Double-click start_dashboard.bat
+   - Auto-detects OneDrive "wafer dashboard" path and writes it to
+     onedrive-data.config.json (localSyncFolder + appFolder)
    - Copies/downloads the two CSVs into data\
    - Starts http://localhost:5173
    - First run may download portable Node.js LTS
-   (START-DASHBOARD.bat / PULL-CSV-AND-START.bat do the same.)
+
+   If auto-detect fails, edit onedrive-data.config.json once:
+        "localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
+   or paste FILE share links into probeCsvUrl / classCsvUrl.
 
 Note: New portable zips already include wafer-data.csv + class-units.csv from
-publish time. start_dashboard.bat still refreshes them from OneDrive when sync is configured.
+publish time. start_dashboard.bat still refreshes them from OneDrive when possible.
 
 Coworker — every day
 --------------------

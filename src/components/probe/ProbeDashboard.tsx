@@ -8,6 +8,7 @@ import {
   ProbeFlowSection,
   type FlowSummary,
 } from '@/components/probe/ProbeFlowSection'
+import { avgGdpwFromFlows } from '@/lib/probe/gdpw'
 import { SDE_LCODE, SDS_LCODE, SDT_LCODE } from '@/lib/probe/lcode'
 
 const DEFAULT_PATH = 'data/probe/wafer-data.csv'
@@ -16,17 +17,20 @@ const FLOWS = [
   {
     code: SDS_LCODE,
     label: 'SDS',
-    blurb: 'First flow · yield = pass ÷ all dies · bin 93 hidden from pareto',
+    blurb: 'First flow · GDPW = good dies (curibin 1) ÷ wafers · bin 93 hidden from pareto',
+    metric: 'gdpw' as const,
   },
   {
     code: SDT_LCODE,
     label: 'SDT',
     blurb: 'After SDS · yield & pareto exclude bin 93 (SDS bin-out)',
+    metric: 'yield' as const,
   },
   {
     code: SDE_LCODE,
     label: 'SDE',
     blurb: 'After SDT · yield & pareto exclude bin 93 (SDS+SDT bin-out)',
+    metric: 'yield' as const,
   },
 ] as const
 
@@ -220,8 +224,8 @@ export function ProbeDashboard() {
             Sort<span>Yield</span>
           </div>
           <p className="brand-sub">
-            Probe / sort yield · SDS, SDT, and SDE · Yield: SDS = all dies; SDT/SDE exclude
-            bin 93 · Avg TT on good bin only
+            Probe / sort · SDS = GDPW · SDT/SDE = yield % · AVG GDPW = SDS×SDT×SDE · Avg TT
+            on good bin only
           </p>
         </div>
         <AppNav />
@@ -394,8 +398,58 @@ export function ProbeDashboard() {
           blurb={flow.blurb}
           summary={flows[flow.code] || null}
           periodView={periodView}
+          metric={flow.metric}
         />
       ))}
+
+      {(() => {
+        const sds = flows[SDS_LCODE]
+        const sdt = flows[SDT_LCODE]
+        const sde = flows[SDE_LCODE]
+        // Need all three flows present — missing SDE must not collapse AVG to 0.
+        if (!sds?.kpis.wafers || !sdt?.kpis.wafers || !sde?.kpis.wafers) return null
+        const avg = avgGdpwFromFlows(
+          sds.kpis.gdpw,
+          sdt.kpis.yieldPct,
+          sde.kpis.yieldPct,
+        )
+        if (avg == null) return null
+        return (
+          <section className="panel panel-pad" style={{ marginTop: 8 }}>
+            <div className="section-head">
+              <div>
+                <h2 className="panel-title">AVG GDPW</h2>
+                <p className="panel-meta">
+                  SDS GDPW × (SDT yield ÷ 100) × (SDE yield ÷ 100) · wafer-weighted SDS
+                  GDPW = total good dies ÷ wafers
+                </p>
+              </div>
+            </div>
+            <div className="probe-kpis" style={{ marginTop: 12 }}>
+              <div className="panel panel-pad probe-kpi">
+                <div className="kpi-label">SDS GDPW</div>
+                <div className="kpi-value">{fmt(sds.kpis.gdpw, 1)}</div>
+              </div>
+              <div className="panel panel-pad probe-kpi">
+                <div className="kpi-label">SDT yield</div>
+                <div className="kpi-value">{fmt(sdt.kpis.yieldPct, 1)}%</div>
+              </div>
+              <div className="panel panel-pad probe-kpi">
+                <div className="kpi-label">SDE yield</div>
+                <div className="kpi-value">{fmt(sde.kpis.yieldPct, 1)}%</div>
+              </div>
+              <div className="panel panel-pad probe-kpi">
+                <div className="kpi-label">AVG GDPW</div>
+                <div className="kpi-value">{fmt(avg, 1)}</div>
+              </div>
+            </div>
+            <p className="panel-meta" style={{ marginTop: 10 }}>
+              Example: SDS 800 GDPW · SDT 96% · SDE 97% → AVG GDPW = 800 × 0.96 × 0.97 ≈
+              745
+            </p>
+          </section>
+        )
+      })()}
     </div>
   )
 }

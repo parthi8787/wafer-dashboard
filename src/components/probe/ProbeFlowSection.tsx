@@ -9,6 +9,7 @@ type PeriodRow = {
   wafers: number
   dies: number
   yieldPct: number
+  gdpw?: number
   avgTtime: number
   tpName?: string
 }
@@ -18,6 +19,8 @@ export type FlowSummary = {
     lots: number
     wafers: number
     dies: number
+    passDies?: number
+    gdpw?: number
     yieldPct: number
     avgTtime: number
     dateMin: string | null
@@ -58,17 +61,21 @@ export function ProbeFlowSection({
   blurb,
   summary,
   periodView,
+  metric = 'yield',
 }: {
   label: string
   blurb: string
   summary: FlowSummary | null
   periodView: 'monthly' | 'weekly'
+  /** SDS: gdpw; SDT/SDE: yield */
+  metric?: 'yield' | 'gdpw'
 }) {
   const weeklyCols = (summary?.weekly || []).map((r) => ({
     ...r,
     kind: 'week' as const,
   }))
   const empty = !summary || summary.kpis.wafers === 0
+  const isGdpw = metric === 'gdpw'
 
   return (
     <section className="probe-flow-section">
@@ -91,8 +98,12 @@ export function ProbeFlowSection({
               <div className="kpi-value">{fmt(summary.kpis.wafers)}</div>
             </div>
             <div className="panel panel-pad probe-kpi">
-              <div className="kpi-label">Yield</div>
-              <div className="kpi-value">{fmt(summary.kpis.yieldPct, 1)}%</div>
+              <div className="kpi-label">{isGdpw ? 'GDPW' : 'Yield'}</div>
+              <div className="kpi-value">
+                {isGdpw
+                  ? fmt(summary.kpis.gdpw, 1)
+                  : `${fmt(summary.kpis.yieldPct, 1)}%`}
+              </div>
             </div>
             <div className="panel panel-pad probe-kpi">
               <div className="kpi-label">Avg TT (good)</div>
@@ -114,11 +125,13 @@ export function ProbeFlowSection({
                 title={`${label} Actual — Monthly`}
                 columns={summary.actualColumns || []}
                 showTp
+                metric={metric}
               />
             ) : (
               <ActualSummaryTable
                 title={`${label} Actual — Weekly`}
                 columns={weeklyCols}
+                metric={metric}
               />
             )}
           </section>
@@ -126,11 +139,13 @@ export function ProbeFlowSection({
           <section className="probe-grid-2">
             <YieldTrendChart
               data={summary.weekly || []}
-              title={`${label} yield — weekly`}
+              title={isGdpw ? `${label} GDPW — weekly` : `${label} yield — weekly`}
+              metric={metric}
             />
             <YieldTrendChart
               data={summary.monthly || []}
-              title={`${label} yield — monthly`}
+              title={isGdpw ? `${label} GDPW — monthly` : `${label} yield — monthly`}
+              metric={metric}
             />
           </section>
 

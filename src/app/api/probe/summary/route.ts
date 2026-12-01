@@ -74,6 +74,8 @@ function finalizePeriod(agg: PeriodAgg) {
     label: agg.label,
     wafers: agg.wafers,
     dies: agg.dies,
+    /** Good dies (curibin 1) ÷ wafers — SDS GDPW. */
+    gdpw: agg.wafers ? agg.pass / agg.wafers : 0,
     yieldPct: agg.yieldDenom ? (100 * agg.pass) / agg.yieldDenom : 0,
     avgTtime: agg.pass ? agg.sumGoodTtime / agg.pass : 0,
     tpName: primaryTp(agg.tpCounts),
@@ -251,6 +253,9 @@ export async function GET(req: NextRequest) {
       lots: new Set(wafers.map((w) => w.lotid)).size,
       wafers: wafers.length,
       dies: dieCount,
+      passDies,
+      /** Good dies per wafer = total pass ÷ wafer count. */
+      gdpw: wafers.length ? passDies / wafers.length : 0,
       yieldPct: yieldDenomTotal ? (100 * passDies) / yieldDenomTotal : 0,
       avgTtime,
       dateMin: wafers.length

@@ -216,6 +216,17 @@ export function ProbeDashboard() {
     }
   }
 
+  const sds = flows[SDS_LCODE]
+  const sdt = flows[SDT_LCODE]
+  const sde = flows[SDE_LCODE]
+  const hasSds = Boolean(sds?.kpis.wafers)
+  const hasSdt = Boolean(sdt?.kpis.wafers)
+  const hasSde = Boolean(sde?.kpis.wafers)
+  const avgGdpw =
+    hasSds && hasSdt && hasSde
+      ? avgGdpwFromFlows(sds?.kpis.gdpw, sdt?.kpis.yieldPct, sde?.kpis.yieldPct)
+      : null
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -230,6 +241,41 @@ export function ProbeDashboard() {
         </div>
         <AppNav />
       </header>
+
+      <section className="panel panel-pad avg-gdpw-banner" aria-label="AVG GDPW after SDE">
+        <div className="avg-gdpw-banner-hero">
+          <div className="kpi-label">AVG GDPW after SDE</div>
+          <div className="avg-gdpw-banner-value">
+            {loading && !hasSds ? '…' : avgGdpw == null ? '—' : fmt(avgGdpw, 1)}
+          </div>
+          <p className="avg-gdpw-banner-formula">
+            SDS GDPW × (SDT yield ÷ 100) × (SDE yield ÷ 100)
+          </p>
+        </div>
+        <div className="avg-gdpw-banner-parts">
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">SDS GDPW</div>
+            <div className="kpi-value">{hasSds ? fmt(sds?.kpis.gdpw, 1) : '—'}</div>
+          </div>
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">SDT yield</div>
+            <div className="kpi-value">
+              {hasSdt ? `${fmt(sdt?.kpis.yieldPct, 1)}%` : '—'}
+            </div>
+          </div>
+          <div className="panel panel-pad probe-kpi">
+            <div className="kpi-label">SDE yield</div>
+            <div className="kpi-value">
+              {hasSde ? `${fmt(sde?.kpis.yieldPct, 1)}%` : '—'}
+            </div>
+          </div>
+        </div>
+        {!hasSde && !loading && (
+          <p className="avg-gdpw-banner-note">
+            Needs SDS + SDT + SDE wafers in the current filters to compute AVG GDPW.
+          </p>
+        )}
+      </section>
 
       <SampleBanner kind="probe" />
 
@@ -401,55 +447,6 @@ export function ProbeDashboard() {
           metric={flow.metric}
         />
       ))}
-
-      {(() => {
-        const sds = flows[SDS_LCODE]
-        const sdt = flows[SDT_LCODE]
-        const sde = flows[SDE_LCODE]
-        // Need all three flows present — missing SDE must not collapse AVG to 0.
-        if (!sds?.kpis.wafers || !sdt?.kpis.wafers || !sde?.kpis.wafers) return null
-        const avg = avgGdpwFromFlows(
-          sds.kpis.gdpw,
-          sdt.kpis.yieldPct,
-          sde.kpis.yieldPct,
-        )
-        if (avg == null) return null
-        return (
-          <section className="panel panel-pad" style={{ marginTop: 8 }}>
-            <div className="section-head">
-              <div>
-                <h2 className="panel-title">AVG GDPW</h2>
-                <p className="panel-meta">
-                  SDS GDPW × (SDT yield ÷ 100) × (SDE yield ÷ 100) · wafer-weighted SDS
-                  GDPW = total good dies ÷ wafers
-                </p>
-              </div>
-            </div>
-            <div className="probe-kpis" style={{ marginTop: 12 }}>
-              <div className="panel panel-pad probe-kpi">
-                <div className="kpi-label">SDS GDPW</div>
-                <div className="kpi-value">{fmt(sds.kpis.gdpw, 1)}</div>
-              </div>
-              <div className="panel panel-pad probe-kpi">
-                <div className="kpi-label">SDT yield</div>
-                <div className="kpi-value">{fmt(sdt.kpis.yieldPct, 1)}%</div>
-              </div>
-              <div className="panel panel-pad probe-kpi">
-                <div className="kpi-label">SDE yield</div>
-                <div className="kpi-value">{fmt(sde.kpis.yieldPct, 1)}%</div>
-              </div>
-              <div className="panel panel-pad probe-kpi">
-                <div className="kpi-label">AVG GDPW</div>
-                <div className="kpi-value">{fmt(avg, 1)}</div>
-              </div>
-            </div>
-            <p className="panel-meta" style={{ marginTop: 10 }}>
-              Example: SDS 800 GDPW · SDT 96% · SDE 97% → AVG GDPW = 800 × 0.96 × 0.97 ≈
-              745
-            </p>
-          </section>
-        )
-      })()}
     </div>
   )
 }

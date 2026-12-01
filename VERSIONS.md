@@ -50,6 +50,21 @@ start-dashboard.bat
 
 Starts the dashboard already on this PC (uses existing `.next` build; builds once if missing). Does **not** pull or update from Git.
 
+### Pull OneDrive CSVs + start (no git pull)
+
+```bat
+pull-csv-and-start.bat
+```
+
+Copies latest files from the synced OneDrive folder **wafer dashboard**:
+
+| OneDrive path | Local path |
+|---------------|------------|
+| `probe\wafer-data.csv` | `data\probe\wafer-data.csv` |
+| `bin-analysis\class-units.csv` | `data\bin-analysis\class-units.csv` |
+
+Then starts like `start-dashboard.bat` (no git pull). Requires the OneDrive client sync for those folders, or set `WAFER_ONEDRIVE_FOLDER` / `localSyncFolder` in `onedrive-publish.config.json`.
+
 **Note:** `run-v0.0.bat` opens the **frozen old** Version 0.0 — not the latest dashboard.
 
 ## Rules for agents / future updates

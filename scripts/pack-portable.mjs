@@ -65,7 +65,7 @@ if (fs.existsSync(publicSrc)) {
   copyDir(publicSrc, path.join(out, 'public'))
 }
 
-// Data folders for CSV drops (keep README + samples if present, skip huge optional)
+// Data folders — always ship the two deploy CSVs (no size cap)
 mkdirp(path.join(out, 'data', 'bin-analysis'))
 mkdirp(path.join(out, 'data', 'probe'))
 
@@ -74,23 +74,86 @@ if (fs.existsSync(baReadme)) {
   fs.copyFileSync(baReadme, path.join(out, 'data', 'bin-analysis', 'README.md'))
 }
 
-// Copy small sample CSVs only (< 3 MB each) so demo works out of the box
-for (const name of fs.readdirSync(path.join(root, 'data', 'bin-analysis'))) {
-  if (!name.toLowerCase().endsWith('.csv')) continue
-  const src = path.join(root, 'data', 'bin-analysis', name)
-  const st = fs.statSync(src)
-  if (st.size <= 3 * 1024 * 1024) {
-    fs.copyFileSync(src, path.join(out, 'data', 'bin-analysis', name))
+function copyIfExists(src, dest) {
+  if (!fs.existsSync(src)) return false
+  fs.copyFileSync(src, dest)
+  const mb = (fs.statSync(dest).size / (1024 * 1024)).toFixed(1)
+  console.log(`  CSV -> ${path.relative(out, dest)} (${mb} MB)`)
+  return true
+}
+
+function findLocalWaferDashboard() {
+  const home = process.env.USERPROFILE || process.env.HOME || ''
+  const list = []
+  if (process.env.WAFER_ONEDRIVE_FOLDER) list.push(process.env.WAFER_ONEDRIVE_FOLDER)
+  try {
+    const pub = JSON.parse(
+      fs.readFileSync(path.join(root, 'onedrive-publish.config.json'), 'utf8'),
+    )
+    if (pub.localSyncFolder) list.push(String(pub.localSyncFolder).replace(/\//g, path.sep))
+  } catch {
+    /* ignore */
+  }
+  try {
+    const dataCfg = JSON.parse(
+      fs.readFileSync(path.join(root, 'onedrive-data.config.json'), 'utf8'),
+    )
+    if (dataCfg.localSyncFolder) {
+      list.push(String(dataCfg.localSyncFolder).replace(/\//g, path.sep))
+    }
+  } catch {
+    /* ignore */
+  }
+  const one = process.env.OneDriveCommercial || process.env.OneDrive || ''
+  if (one) list.push(path.join(one, 'wafer dashboard'))
+  if (home) {
+    list.push(path.join(home, 'OneDrive - Altera', 'wafer dashboard'))
+    list.push(path.join(home, 'OneDrive - Intel Corporation', 'wafer dashboard'))
+    list.push(path.join(home, 'OneDrive', 'wafer dashboard'))
+  }
+  for (const dir of [...new Set(list.filter(Boolean))]) {
+    if (fs.existsSync(dir)) return dir
+  }
+  return null
+}
+
+console.log('=== Bundling deploy CSVs into portable ===')
+const odRoot = findLocalWaferDashboard()
+const probeSrcCandidates = [
+  odRoot ? path.join(odRoot, 'probe', 'wafer-data.csv') : null,
+  path.join(root, 'data', 'probe', 'wafer-data.csv'),
+].filter(Boolean)
+const classSrcCandidates = [
+  odRoot ? path.join(odRoot, 'bin-analysis', 'class-units.csv') : null,
+  path.join(root, 'data', 'bin-analysis', 'class-units.csv'),
+].filter(Boolean)
+
+let gotProbe = false
+let gotClass = false
+for (const src of probeSrcCandidates) {
+  if (copyIfExists(src, path.join(out, 'data', 'probe', 'wafer-data.csv'))) {
+    gotProbe = true
+    break
   }
 }
-const probeDir = path.join(root, 'data', 'probe')
-if (fs.existsSync(probeDir)) {
-  for (const name of fs.readdirSync(probeDir)) {
+for (const src of classSrcCandidates) {
+  if (copyIfExists(src, path.join(out, 'data', 'bin-analysis', 'class-units.csv'))) {
+    gotClass = true
+    break
+  }
+}
+if (!gotProbe) console.warn('  WARN: wafer-data.csv not found — portable will need OneDrive sync')
+if (!gotClass) console.warn('  WARN: class-units.csv not found — portable will need OneDrive sync')
+
+// Also copy other small bin-analysis CSVs as extras (optional samples)
+const baDir = path.join(root, 'data', 'bin-analysis')
+if (fs.existsSync(baDir)) {
+  for (const name of fs.readdirSync(baDir)) {
     if (!name.toLowerCase().endsWith('.csv')) continue
-    const src = path.join(probeDir, name)
-    const st = fs.statSync(src)
-    if (st.size <= 5 * 1024 * 1024) {
-      fs.copyFileSync(src, path.join(out, 'data', 'probe', name))
+    if (name === 'class-units.csv') continue
+    const src = path.join(baDir, name)
+    if (fs.statSync(src).size <= 3 * 1024 * 1024) {
+      fs.copyFileSync(src, path.join(out, 'data', 'bin-analysis', name))
     }
   }
 }
@@ -101,7 +164,9 @@ for (const name of [
   'download-node-lts.ps1',
   'sync-csv-from-onedrive.bat',
   'sync-csv-from-onedrive.ps1',
+  'DOWNLOAD-CSV.bat',
   'onedrive-data.config.json',
+  'onedrive-secrets.example.json',
   'SETUP-FOR-OTHER-USERS.txt',
 ]) {
   const src = path.join(root, name)

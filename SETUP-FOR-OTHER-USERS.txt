@@ -28,12 +28,17 @@ Coworker — first time
      ...\wafer dashboard\probe\wafer-data.csv
      ...\wafer dashboard\bin-analysis\class-units.csv
 
-3. Edit onedrive-data.config.json in the unzipped folder (once):
-     "localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
-   (Use forward slashes. Leave empty to auto-detect / search.)
+3. Edit onedrive-data.config.json in the unzipped folder (once), ONE of:
+
+   A) Synced folder:
+        "localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
+
+   B) Or paste SharePoint FILE share links (Share → Copy link on each CSV):
+        "probeCsvUrl": "https://altera-my.sharepoint.com/..."
+        "classCsvUrl": "https://altera-my.sharepoint.com/..."
 
 4. Double-click START-DASHBOARD.bat
-   - Copies the two CSVs into data\ from OneDrive
+   - Copies/downloads the two CSVs into data\
    - Starts http://localhost:5173
    - First run may download portable Node.js LTS
    (PULL-CSV-AND-START.bat does the same.)

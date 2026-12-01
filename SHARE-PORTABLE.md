@@ -32,14 +32,21 @@ See `SETUP-FOR-OTHER-USERS.txt` and `ONEDRIVE-PUBLISH.md`.
 
 1. Unzip `wafer-dashboard-portable` anywhere  
 2. Open the shared SharePoint folders → **Add shortcut to My files** (or Sync)  
-3. Edit `onedrive-data.config.json` once:
+3. Edit `onedrive-data.config.json` once — either:
 
 ```json
 "localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
 ```
 
+or paste SharePoint **file** share links:
+
+```json
+"probeCsvUrl": "https://altera-my.sharepoint.com/...",
+"classCsvUrl": "https://altera-my.sharepoint.com/..."
+```
+
 4. Double-click **`START-DASHBOARD.bat`**  
-   - Copies CSVs into `data\` from OneDrive  
+   - Copies/downloads CSVs into `data\`  
    - Starts http://localhost:5173  
    - First run may download portable Node LTS  
    (`PULL-CSV-AND-START.bat` is the same action.)

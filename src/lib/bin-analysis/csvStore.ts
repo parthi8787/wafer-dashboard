@@ -13,9 +13,14 @@ import {
   tfailHasCode,
 } from './types'
 
-/** Default class export; UI also prefers newest CSV in data/bin-analysis. */
-const DEFAULT_REL =
-  'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv'
+/** Default class export (OneDrive sync target). Prefer any existing file on load. */
+const DEFAULT_REL = 'data/bin-analysis/class-units.csv'
+
+const FALLBACK_RELS = [
+  DEFAULT_REL,
+  'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv',
+  'data/bin-analysis/class-gdr-dies.csv',
+]
 
 function projectRoot() {
   return process.cwd()
@@ -179,15 +184,36 @@ class BinAnalysisStore {
   async ensureLoaded() {
     if (this.snapshot.loaded && !this.snapshot.error) return this.snapshot
     if (this.loadPromise) return this.loadPromise
-    const defaultPath = resolveCsvPath(
-      process.env.BIN_ANALYSIS_CSV_PATH || DEFAULT_REL,
-    )
-    try {
-      return await this.loadFromPath(defaultPath)
-    } catch {
-      const legacy = resolveCsvPath('data/bin-analysis/class-gdr-dies.csv')
-      return this.loadFromPath(legacy)
+
+    const candidates: string[] = []
+    if (process.env.BIN_ANALYSIS_CSV_PATH) {
+      candidates.push(process.env.BIN_ANALYSIS_CSV_PATH)
     }
+    candidates.push(...FALLBACK_RELS)
+    try {
+      const { listCsvFiles } = await import('@/lib/listCsvFiles')
+      for (const f of listCsvFiles('bin-analysis')) {
+        candidates.push(f.value)
+      }
+    } catch {
+      /* ignore listing errors */
+    }
+
+    const seen = new Set<string>()
+    for (const rel of candidates) {
+      if (!rel || seen.has(rel)) continue
+      seen.add(rel)
+      try {
+        const abs = resolveCsvPath(rel)
+        if (!fs.existsSync(/*turbopackIgnore: true*/ abs)) continue
+        return await this.loadFromPath(abs)
+      } catch {
+        /* try next */
+      }
+    }
+
+    // Nothing on disk — surface a clear error against the preferred default.
+    return this.loadFromPath(resolveCsvPath(DEFAULT_REL))
   }
 
   async loadFromPath(csvPathInput: string) {

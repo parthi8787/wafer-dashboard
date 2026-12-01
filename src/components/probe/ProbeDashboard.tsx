@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppNav } from '@/components/AppNav'
-import { SampleBanner } from '@/components/SampleBanner'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import {
   ProbeFlowSection,
@@ -239,8 +238,6 @@ export function ProbeDashboard() {
           </p>
         )}
       </section>
-
-      <SampleBanner kind="probe" />
 
       <div className="probe-meta mono">
         {config?.loaded

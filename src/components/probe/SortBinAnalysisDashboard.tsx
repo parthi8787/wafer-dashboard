@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { AppNav } from '@/components/AppNav'
-import { SampleBanner } from '@/components/SampleBanner'
 import {
   BinFalloutChart,
   BinFalloutStackedChart,
@@ -196,11 +195,6 @@ export function SortBinAnalysisDashboard() {
         </div>
         <AppNav />
       </header>
-
-      <SampleBanner
-        kind="probe"
-        detail="Sort Bin Analysis uses data/probe/wafer-data.csv by default. Pick fail bins and SDS/SDT/SDE flows for fallout charts and one commonality wafer map."
-      />
 
       {error && <div className="panel state error">{error}</div>}
 

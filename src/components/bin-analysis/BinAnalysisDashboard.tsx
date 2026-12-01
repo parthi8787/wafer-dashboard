@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { AppNav } from '@/components/AppNav'
-import { SampleBanner } from '@/components/SampleBanner'
 import { HwBinCommonalityPanel } from '@/components/bin-analysis/HwBinCommonalityPanel'
 import { HardwarePanel } from '@/components/bin-analysis/HardwarePanel'
 import { ActualSummaryTable } from '@/components/probe/ActualSummaryTable'
@@ -220,8 +219,6 @@ export function BinAnalysisDashboard() {
         </div>
         <AppNav />
       </header>
-
-      <SampleBanner kind="bin-analysis" />
 
       {error && <div className="panel state error">{error}</div>}
 

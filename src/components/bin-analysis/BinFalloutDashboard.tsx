@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { AppNav } from '@/components/AppNav'
-import { SampleBanner } from '@/components/SampleBanner'
 import {
   BinFalloutChart,
   BinFalloutStackedChart,
@@ -191,11 +190,6 @@ export function BinFalloutDashboard() {
         </div>
         <AppNav />
       </header>
-
-      <SampleBanner
-        kind="bin-analysis"
-        detail="Focus fail bins only. Pick bins below, toggle FP families, and compare weekly vs monthly fallout %."
-      />
 
       {error && <div className="panel state error">{error}</div>}
 

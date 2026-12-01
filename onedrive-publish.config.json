@@ -4,5 +4,11 @@
   "driveUser": "parthiban.parumjothee@altera.com",
   "sharePointWebUrl": "https://altera-my.sharepoint.com/my?id=%2Fpersonal%2Fparthiban%5Fparumjothee%5Faltera%5Fcom%2FDocuments%2Fwafer%20dashboard",
   "localSyncFolder": "",
-  "updateDownloadUrl": ""
+  "updateDownloadUrl": "",
+  "dataFolders": {
+    "probe": "probe",
+    "binAnalysis": "bin-analysis",
+    "probeCsv": "wafer-data.csv",
+    "classCsv": "class-units.csv"
+  }
 }

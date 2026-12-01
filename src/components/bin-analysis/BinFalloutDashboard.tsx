@@ -61,8 +61,6 @@ type Summary = {
   e400gEdcTotals?: E400gEdcPoint
 }
 
-type CsvFileOption = { value: string; label: string; bytes: number }
-
 type Config = {
   csvPath: string | null
   loaded: boolean
@@ -70,7 +68,6 @@ type Config = {
   fileBytes: number
   loadedAt: string | null
   error?: string | null
-  availableFiles?: CsvFileOption[]
 }
 
 type Filters = {
@@ -150,20 +147,14 @@ export function BinFalloutDashboard() {
   useEffect(() => {
     ;(async () => {
       try {
-        const cfg = await request<Config>('/api/bin-analysis/config')
-        setConfig(cfg)
-        const files = cfg.availableFiles || []
-        const prefer =
-          files.find((f) => f.label === 'class-units.csv') || files[0]
-        const csvPath = prefer?.value || DEFAULT_PATH
         await request('/api/bin-analysis/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ csvPath }),
-        })
-        const cfg2 = await request<Config>('/api/bin-analysis/config')
-        setConfig(cfg2)
-        if (cfg2.error) setError(cfg2.error)
+          body: JSON.stringify({ csvPath: DEFAULT_PATH }),
+        }).catch(() => null)
+        const cfg = await request<Config>('/api/bin-analysis/config')
+        setConfig(cfg)
+        if (cfg.error) setError(cfg.error)
         await loadSummary(EMPTY)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))

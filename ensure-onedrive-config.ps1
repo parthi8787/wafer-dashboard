@@ -64,8 +64,8 @@ $cfg = [ordered]@{
   driveUser                     = 'parthiban.parumjothee@altera.com'
   probeRelativePath             = 'probe/wafer-data.csv'
   classRelativePath             = 'bin-analysis/class-units.csv'
-  probeCsvUrl                   = ''
-  classCsvUrl                   = ''
+  probeCsvUrl                   = 'https://github.com/parthi8787/wafer-dashboard/releases/download/portable-latest/wafer-data.csv'
+  classCsvUrl                   = 'https://github.com/parthi8787/wafer-dashboard/releases/download/portable-latest/class-units.csv'
   sharePointProbeFolder         = 'https://altera-my.sharepoint.com/my?id=%2Fpersonal%2Fparthiban%5Fparumjothee%5Faltera%5Fcom%2FDocuments%2Fwafer%20dashboard%2Fprobe&viewid=50512479%2Dc164%2D4c78%2D8330%2D3b463eba4ce9'
   sharePointBinAnalysisFolder   = 'https://altera-my.sharepoint.com/personal/parthiban_parumjothee_altera_com/Documents/wafer%20dashboard/bin-analysis?web=1'
   appFolder                     = ($Root -replace '\\', '/')

@@ -16,11 +16,6 @@ import {
 /** Default class export (OneDrive sync target). Never require legacy sample names. */
 const DEFAULT_REL = 'data/bin-analysis/class-units.csv'
 
-const FALLBACK_RELS = [
-  DEFAULT_REL,
-  'data/bin-analysis/class-gdr-dies.csv',
-]
-
 function projectRoot() {
   return process.cwd()
 }
@@ -184,21 +179,12 @@ class BinAnalysisStore {
     if (this.snapshot.loaded && !this.snapshot.error) return this.snapshot
     if (this.loadPromise) return this.loadPromise
 
-    // Prefer whatever CSVs are actually on disk (class-units first).
+    // Only the default class export — never auto-pick legacy samples (e.g. pparumjo_*).
     const candidates: string[] = []
     if (process.env.BIN_ANALYSIS_CSV_PATH) {
       candidates.push(process.env.BIN_ANALYSIS_CSV_PATH)
     }
-    try {
-      const { listCsvFiles } = await import('@/lib/listCsvFiles')
-      const files = listCsvFiles('bin-analysis')
-      const preferred = files.find((f) => f.label === 'class-units.csv')
-      if (preferred) candidates.push(preferred.value)
-      for (const f of files) candidates.push(f.value)
-    } catch {
-      /* ignore listing errors */
-    }
-    candidates.push(...FALLBACK_RELS)
+    candidates.push(DEFAULT_REL)
 
     const seen = new Set<string>()
     for (const rel of candidates) {
@@ -226,7 +212,17 @@ class BinAnalysisStore {
     if (this.loadPromise) await this.loadPromise.catch(() => null)
 
     this.loadPromise = (async () => {
-      const absolute = resolveCsvPath(csvPathInput)
+      let absolute = resolveCsvPath(csvPathInput)
+      const base = path.basename(absolute).toLowerCase()
+      // Redirect legacy / missing picks to the single supported default.
+      if (
+        base.startsWith('pparumjo') ||
+        (base !== 'class-units.csv' &&
+          !fs.existsSync(/*turbopackIgnore: true*/ absolute))
+      ) {
+        absolute = resolveCsvPath(DEFAULT_REL)
+      }
+
       this.snapshot = {
         ...this.snapshot,
         loading: true,
@@ -238,7 +234,7 @@ class BinAnalysisStore {
         this.snapshot = {
           ...emptySnapshot(),
           csvPath: absolute,
-          error: `CSV not found: ${absolute}`,
+          error: `CSV not found: ${absolute}. Expected data/bin-analysis/class-units.csv.`,
         }
         return this.snapshot
       }
@@ -301,9 +297,10 @@ class BinAnalysisStore {
   }
 
   async reload() {
-    const pathToLoad =
-      this.snapshot.csvPath ||
-      resolveCsvPath(process.env.BIN_ANALYSIS_CSV_PATH || DEFAULT_REL)
+    // Always reload the default class export (ignore any stale snapshot path).
+    const pathToLoad = resolveCsvPath(
+      process.env.BIN_ANALYSIS_CSV_PATH || DEFAULT_REL,
+    )
     this.snapshot = { ...this.snapshot, loaded: false }
     return this.loadFromPath(pathToLoad)
   }

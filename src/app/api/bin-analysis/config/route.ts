@@ -10,13 +10,10 @@ export const runtime = 'nodejs'
 export async function GET() {
   const store = getBinAnalysisStore()
   let snap = await store.ensureLoaded()
-  const availableFiles = listCsvFiles('bin-analysis')
 
-  // If auto-load failed but files exist (e.g. stale error), load class-units / first CSV.
-  if ((!snap.loaded || snap.error) && availableFiles.length) {
-    const prefer =
-      availableFiles.find((f) => f.label === 'class-units.csv') || availableFiles[0]
-    snap = await store.loadFromPath(prefer.value)
+  // If auto-load failed, retry only the supported default (never legacy samples).
+  if (!snap.loaded || snap.error) {
+    snap = await store.loadFromPath(DEFAULT_BIN_ANALYSIS_CSV)
   }
 
   return NextResponse.json({
@@ -30,19 +27,17 @@ export async function GET() {
     fileBytes: snap.fileBytes,
     loadedAt: snap.loadedAt,
     error: snap.error,
-    availableFiles,
+    availableFiles: listCsvFiles('bin-analysis').filter(
+      (f) => f.label === 'class-units.csv',
+    ),
   })
 }
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
-    const body = (await req.json()) as { csvPath?: string }
-    const csvPath = body.csvPath?.trim()
-    if (!csvPath) {
-      return NextResponse.json({ error: 'csvPath is required' }, { status: 400 })
-    }
+    // Always load the default class export; ignore client path picks.
     const store = getBinAnalysisStore()
-    const snap = await store.loadFromPath(csvPath)
+    const snap = await store.loadFromPath(DEFAULT_BIN_ANALYSIS_CSV)
     if (snap.error) {
       return NextResponse.json({ error: snap.error }, { status: 400 })
     }

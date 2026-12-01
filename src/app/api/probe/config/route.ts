@@ -1,12 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { listCsvFiles } from '@/lib/listCsvFiles'
 import {
   ensureProbeLoaded,
+  getDefaultProbeCsvPath,
   getProbeState,
   setProbeCsvPath,
 } from '@/lib/probe/csvStore'
 
 export const runtime = 'nodejs'
+
+const DEFAULT_PROBE_REL = 'data/probe/wafer-data.csv'
 
 export async function GET() {
   try {
@@ -17,18 +20,17 @@ export async function GET() {
   const state = getProbeState()
   return NextResponse.json({
     ...state,
-    availableFiles: listCsvFiles('probe'),
+    defaultPath: DEFAULT_PROBE_REL,
+    availableFiles: listCsvFiles('probe').filter(
+      (f) => f.label === 'wafer-data.csv',
+    ),
   })
 }
 
-export async function POST(req: NextRequest) {
+export async function POST() {
   try {
-    const body = (await req.json()) as { csvPath?: string }
-    const csvPath = String(body.csvPath || '').trim()
-    if (!csvPath) {
-      return NextResponse.json({ error: 'csvPath is required' }, { status: 400 })
-    }
-    await setProbeCsvPath(csvPath)
+    // Always load the default probe export; ignore client path picks.
+    await setProbeCsvPath(getDefaultProbeCsvPath())
     const state = getProbeState()
     return NextResponse.json({
       ok: true,

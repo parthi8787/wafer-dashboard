@@ -61,6 +61,7 @@ function run(cmd, args) {
     shell: false,
     windowsHide: true,
   })
+  if (r.error) console.error('Failed to run', exe, '-', r.error.message)
   if (r.status !== 0) process.exit(r.status || 1)
 }
 
@@ -241,11 +242,18 @@ function writeVersionIntoPortable() {
 
 async function main() {
   console.log('=== Pack portable ===')
-  run('npm', ['run', 'pack:portable'])
+  // Run the pack script with the current Node binary: spawning npm.cmd with
+  // shell:false fails silently (EINVAL) on Windows with Node >= 20.12.
+  run(process.execPath, [path.join(root, 'scripts', 'pack-portable.mjs')])
   writeVersionIntoPortable()
 
   console.log('=== Zip ===')
   zipPortable()
+
+  if (process.argv.includes('--zip-only')) {
+    console.log('Zip only (--zip-only): skipping OneDrive upload.')
+    return
+  }
 
   console.log('=== Publish to OneDrive (overwrite) ===')
   let published = false

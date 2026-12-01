@@ -149,7 +149,6 @@ export function ProbeDashboard() {
   useEffect(() => {
     ;(async () => {
       try {
-        // Prefer default wafer-data.csv, then fall back to server auto-load.
         await request('/api/probe/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

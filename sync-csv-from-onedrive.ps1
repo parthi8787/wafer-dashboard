@@ -96,7 +96,7 @@ function Download-One([string]$Url, [string]$Dst, [string]$Label) {
   Write-Host "Downloading $Label ..."
   Write-Host "  $Url"
   $u = $Url
-  if ($u -notmatch '[?&]download=1') {
+  if ($u -match '(sharepoint\.com|1drv\.ms|onedrive\.live\.com)' -and $u -notmatch '[?&]download=1') {
     if ($u -match '\?') { $u = "$u&download=1" } else { $u = "$u?download=1" }
   }
   try {

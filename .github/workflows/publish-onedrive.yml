@@ -1,4 +1,4 @@
-name: Publish portable zip to OneDrive
+name: Publish portable zip
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   publish:
@@ -24,20 +24,29 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Pack + publish to OneDrive
+      - name: Pack + zip
+        run: node scripts/publish-onedrive.mjs --zip-only
+
+      - name: Publish GitHub release (UPDATE-DASHBOARD + CSV download source)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view portable-latest >/dev/null 2>&1 || \
+            gh release create portable-latest --target "${GITHUB_SHA}" \
+              --title "Portable (latest)" --notes "Rolling build used by UPDATE-DASHBOARD.bat and CSV sync."
+          gh release upload portable-latest \
+            dist/wafer-dashboard-portable.zip \
+            data/probe/wafer-data.csv \
+            data/bin-analysis/class-units.csv \
+            --clobber
+
+      - name: Publish to OneDrive (optional, needs Azure secrets)
+        continue-on-error: true
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           ONEDRIVE_USER: ${{ secrets.ONEDRIVE_USER }}
           WAFER_ONEDRIVE_FOLDER: ${{ secrets.WAFER_ONEDRIVE_FOLDER }}
-        run: npm run publish:onedrive
-
-      - name: Upload zip artifact (backup if OneDrive secrets missing)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: wafer-dashboard-portable
-          path: dist/wafer-dashboard-portable.zip
-          if-no-files-found: warn
-          retention-days: 14
+        run: node scripts/publish-onedrive.mjs

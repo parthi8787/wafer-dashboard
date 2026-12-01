@@ -5,6 +5,7 @@
 | **0.0** | `v0.0` | Working baseline (build + start bat, Chrome localhost, probe + bin analysis). **Frozen — do not move or delete this tag.** |
 | **0.1** | _(on main; tag when you freeze)_ | SDS + SDT + SDE on one probe page; LCode dropdown removed. |
 | **0.2** | _(on main)_ | Portable zip + auto Node LTS + OneDrive publish/update. |
+| **0.3** | _(on main)_ | No CSV Load UI; auto-load `wafer-data.csv` / `class-units.csv` only (legacy pparumjo ignored). |
 
 ## Run Version 0.0
 

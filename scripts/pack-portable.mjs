@@ -33,10 +33,12 @@ function write(file, text) {
 }
 
 console.log('=== Building Next.js standalone ===')
-const build = spawnSync('npm', ['run', 'build'], {
+const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const build = spawnSync(npmCmd, ['run', 'build'], {
   cwd: root,
   stdio: 'inherit',
-  shell: process.platform === 'win32',
+  shell: false,
+  windowsHide: true,
 })
 if (build.status !== 0) process.exit(build.status || 1)
 

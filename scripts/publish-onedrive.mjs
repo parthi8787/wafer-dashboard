@@ -48,10 +48,18 @@ const portableDir = path.join(root, 'dist', 'wafer-dashboard-portable')
 const zipPath = path.join(root, 'dist', zipName)
 
 function run(cmd, args) {
-  const r = spawnSync(cmd, args, {
+  // Avoid shell:true + args (Node DEP0190). On Windows use *.cmd / powershell.exe.
+  const exe =
+    process.platform === 'win32' && cmd === 'npm'
+      ? 'npm.cmd'
+      : process.platform === 'win32' && cmd === 'powershell'
+        ? 'powershell.exe'
+        : cmd
+  const r = spawnSync(exe, args, {
     cwd: root,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: false,
+    windowsHide: true,
   })
   if (r.status !== 0) process.exit(r.status || 1)
 }

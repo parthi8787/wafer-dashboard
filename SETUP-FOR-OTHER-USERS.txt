@@ -12,8 +12,8 @@ You (owner) — publish once
 
 3. Build and publish the portable zip:
      npm run pack:portable
-     publish-to-onedrive.bat
-   (or push main so GitHub publishes wafer-dashboard-portable.zip)
+     .\publish-to-onedrive.bat
+   (PowerShell needs .\  — or push main so GitHub publishes the zip)
 
 4. Optional: paste a share link to wafer-dashboard-portable.zip into
    onedrive-publish.config.json → updateDownloadUrl, then re-publish so

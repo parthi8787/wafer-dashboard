@@ -35,8 +35,10 @@ Target file for portable zip publish (always **overwrite**):
 3. Run:
 
 ```bat
-publish-to-onedrive.bat
+.\publish-to-onedrive.bat
 ```
+
+(From PowerShell/CMD in the repo folder. PowerShell needs the `.\` prefix.)
 
 This builds the portable app, zips it, and **overwrites** `wafer-dashboard-portable.zip` in that folder.
 

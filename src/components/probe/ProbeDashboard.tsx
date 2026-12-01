@@ -235,36 +235,36 @@ export function ProbeDashboard() {
             Sort<span>Yield</span>
           </div>
           <p className="brand-sub">
-            Probe / sort · SDS = GDPW · SDT/SDE = yield % · AVG GDPW = SDS×SDT×SDE · Avg TT
+            Probe / sort · SDS = GDPW · SDT/SDE = yield % · Avg GDPW = SDS×SDT×SDE · Avg TT
             on good bin only
           </p>
         </div>
         <AppNav />
       </header>
 
-      <section className="panel panel-pad avg-gdpw-banner" aria-label="AVG GDPW after SDE">
+      <section className="panel panel-pad avg-gdpw-banner" aria-label="Avg GDPW">
         <div className="avg-gdpw-banner-hero">
-          <div className="kpi-label">AVG GDPW after SDE</div>
+          <div className="kpi-label">Avg GDPW</div>
           <div className="avg-gdpw-banner-value">
             {loading && !hasSds ? '…' : avgGdpw == null ? '—' : fmt(avgGdpw, 1)}
           </div>
           <p className="avg-gdpw-banner-formula">
-            SDS GDPW × (SDT yield ÷ 100) × (SDE yield ÷ 100)
+            Accumulation of SDS, SDT, SDE.
           </p>
         </div>
         <div className="avg-gdpw-banner-parts">
           <div className="panel panel-pad probe-kpi">
-            <div className="kpi-label">SDS GDPW</div>
+            <div className="kpi-label">SDS</div>
             <div className="kpi-value">{hasSds ? fmt(sds?.kpis.gdpw, 1) : '—'}</div>
           </div>
           <div className="panel panel-pad probe-kpi">
-            <div className="kpi-label">SDT yield</div>
+            <div className="kpi-label">SDT</div>
             <div className="kpi-value">
               {hasSdt ? `${fmt(sdt?.kpis.yieldPct, 1)}%` : '—'}
             </div>
           </div>
           <div className="panel panel-pad probe-kpi">
-            <div className="kpi-label">SDE yield</div>
+            <div className="kpi-label">SDE</div>
             <div className="kpi-value">
               {hasSde ? `${fmt(sde?.kpis.yieldPct, 1)}%` : '—'}
             </div>
@@ -272,7 +272,7 @@ export function ProbeDashboard() {
         </div>
         {!hasSde && !loading && (
           <p className="avg-gdpw-banner-note">
-            Needs SDS + SDT + SDE wafers in the current filters to compute AVG GDPW.
+            Needs SDS + SDT + SDE wafers in the current filters to compute Avg GDPW.
           </p>
         )}
       </section>

@@ -164,7 +164,7 @@ for (const name of [
   'download-node-lts.ps1',
   'sync-csv-from-onedrive.bat',
   'sync-csv-from-onedrive.ps1',
-  'DOWNLOAD-CSV.bat',
+  'start_dashboard.bat',
   'onedrive-data.config.json',
   'onedrive-secrets.example.json',
   'SETUP-FOR-OTHER-USERS.txt',

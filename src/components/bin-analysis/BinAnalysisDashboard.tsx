@@ -109,6 +109,7 @@ type Config = {
   rowCount: number
   fileBytes: number
   loadedAt: string | null
+  error?: string | null
   availableFiles?: CsvFileOption[]
 }
 

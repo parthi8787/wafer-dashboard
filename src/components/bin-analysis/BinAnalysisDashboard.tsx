@@ -496,23 +496,6 @@ export function BinAnalysisDashboard() {
           </section>
         </>
       )}
-
-      <section className="panel panel-pad" style={{ marginTop: 16 }}>
-        <h2 className="panel-title" style={{ fontSize: '1rem' }}>
-          Class CSV location
-        </h2>
-        <p className="panel-meta" style={{ marginTop: 6 }}>
-          Auto-loads <code className="mono">data/bin-analysis/class-units.csv</code>. Columns:{' '}
-          <code className="mono">
-            lotid, enddate, prgnm, curfbin, lcode, tiuid
-          </code>
-          . Pass = any 3-digit curfbin <code className="mono">1xx</code> (shown as Bin 1).
-          Temp: CHOT=<code className="mono">6261</code>, CCOLD=<code className="mono">6212</code>.
-          Hardware = <code className="mono">tiuid</code>. Only lots starting with{' '}
-          <code className="mono">M</code> are kept;{' '}
-          <code className="mono">EN</code>/<code className="mono">CR</code> still removed at load.
-        </p>
-      </section>
     </div>
   )
 }

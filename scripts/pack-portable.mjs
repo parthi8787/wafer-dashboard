@@ -180,6 +180,42 @@ Write-Host "Installed portable Node to $NodeDir"
 `,
 )
 
+// OneDrive CSV sync for coworkers (no Git)
+for (const name of [
+  'sync-csv-from-onedrive.bat',
+  'onedrive-data.config.json',
+  'SETUP-FOR-OTHER-USERS.txt',
+]) {
+  const src = path.join(root, name)
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, path.join(out, name))
+  }
+}
+
+write(
+  path.join(out, 'PULL-CSV-AND-START.bat'),
+  `@echo off
+setlocal EnableExtensions
+cd /d "%~dp0"
+
+echo.
+echo === Wafer Dashboard: PULL CSV + START (portable) ===
+echo Syncs CSVs from OneDrive, then starts the app. No git pull.
+echo.
+
+call "%~dp0sync-csv-from-onedrive.bat"
+if errorlevel 1 (
+  echo.
+  echo Tip: edit onedrive-data.config.json → localSyncFolder
+  echo See SETUP-FOR-OTHER-USERS.txt
+  pause
+  exit /b 1
+)
+
+call "%~dp0START-DASHBOARD.bat"
+`,
+)
+
 write(
   path.join(out, 'START-DASHBOARD.bat'),
   `@echo off
@@ -213,10 +249,10 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":5173 .*LISTENING"') d
   taskkill /F /PID %%P >nul 2>&1
 )
 
-echo Put your class CSV files in:
-echo   %cd%\\data\\bin-analysis\\
-echo Put probe CSV files in:
-echo   %cd%\\data\\probe\\
+echo Data folders:
+echo   %cd%\\data\\bin-analysis\\   ^(class-units.csv^)
+echo   %cd%\\data\\probe\\          ^(wafer-data.csv^)
+echo Tip: PULL-CSV-AND-START.bat syncs those from OneDrive first.
 echo.
 echo Starting http://localhost:5173
 echo Press Ctrl+C to stop.
@@ -244,48 +280,56 @@ write(
 
 Who this is for
 ---------------
-People who only have CSV files (same format as your exports).
-No Cursor, no Python, no GitHub required.
+Coworkers who should NOT need Git, Cursor, or Python.
+No manual Node install required (first run can download portable Node LTS).
 
-First time
-----------
-1. Unzip this folder anywhere (Desktop, USB, shared drive).
-2. Double-click START-DASHBOARD.bat
-   - If Node.js is missing, it downloads Node.js LTS from nodejs.org
-     into runtime\\node\\ (one-time, needs internet).
-   - No manual install from the website required.
+Recommended every day
+---------------------
+Double-click PULL-CSV-AND-START.bat
+  - Copies wafer-data.csv + class-units.csv from synced OneDrive
+  - Starts http://localhost:5173
 
-Every time
-----------
-1. Copy your class CSV into:
-     data\\bin-analysis\\
-   (columns: lotid, enddate, prgnm, curfbin, lcode, tiuid, ...)
-2. Double-click START-DASHBOARD.bat
-3. Browser opens http://localhost:5173
-4. Pick your CSV in the dropdown → Load
-5. Press Ctrl+C in the black window to stop.
+First-time OneDrive setup (once per PC)
+---------------------------------------
+1. Open the shared SharePoint folders (links in onedrive-data.config.json).
+2. Click "Add shortcut to My files" (or Sync) for "wafer dashboard".
+3. Edit onedrive-data.config.json and set:
+     "localSyncFolder": "C:/Users/YOU/OneDrive - Altera/wafer dashboard"
+   (forward slashes; leave empty to auto-detect).
+4. See SETUP-FOR-OTHER-USERS.txt for the full deploy checklist.
 
-Probe Actuals (optional)
-------------------------
-Put probe CSVs in data\\probe\\ then open the Probe page in the app.
+Manual CSV drop (no OneDrive)
+-----------------------------
+1. Copy class CSV → data\\bin-analysis\\
+2. Copy probe CSV → data\\probe\\
+3. Double-click START-DASHBOARD.bat
+
+App updates (no Git)
+--------------------
+Double-click UPDATE-DASHBOARD.bat
+(overwrites app from OneDrive zip; keeps your data\\ CSVs).
 
 Notes
 -----
 - Do not delete the .next, node_modules, or runtime folders.
 - If port 5173 is busy, close the other dashboard window and try again.
-- Corporate proxy/firewall must allow https://nodejs.org for the first-run download.
-- To update later without Git: run UPDATE-DASHBOARD.bat (pulls latest zip from OneDrive).
+- Corporate proxy must allow https://nodejs.org for the first-run Node download.
 `,
 )
 
 write(
   path.join(out, 'README-SHARE.txt'),
   `Share this whole "wafer-dashboard-portable" folder (or zip it).
-Recipients: double-click START-DASHBOARD.bat
-(First run auto-downloads Node.js LTS if needed — no Git/Python/Cursor.)
 
-To get a newer build later: double-click UPDATE-DASHBOARD.bat
-(overwrites app files from OneDrive; keeps your CSV data).
+Coworkers (recommended):
+  1. Add OneDrive shortcut to shared "wafer dashboard"
+  2. Set localSyncFolder in onedrive-data.config.json (once)
+  3. Double-click PULL-CSV-AND-START.bat
+
+Or: drop CSVs into data\\ and run START-DASHBOARD.bat
+
+Later: UPDATE-DASHBOARD.bat refreshes the app from OneDrive (keeps CSVs).
+See SETUP-FOR-OTHER-USERS.txt
 `,
 )
 

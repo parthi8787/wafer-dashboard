@@ -98,10 +98,10 @@ export function ProbeFlowSection({
               <div className="kpi-value">{fmt(summary.kpis.wafers)}</div>
             </div>
             <div className="panel panel-pad probe-kpi">
-              <div className="kpi-label">{isGdpw ? 'GDPW' : 'Yield'}</div>
+              <div className="kpi-label">{isGdpw ? 'SDS GDPW' : 'Yield'}</div>
               <div className="kpi-value">
                 {isGdpw
-                  ? fmt(summary.kpis.gdpw, 1)
+                  ? fmt(summary.kpis.gdpw, 0)
                   : `${fmt(summary.kpis.yieldPct, 1)}%`}
               </div>
             </div>
@@ -139,12 +139,12 @@ export function ProbeFlowSection({
           <section className="probe-grid-2">
             <YieldTrendChart
               data={summary.weekly || []}
-              title={isGdpw ? `${label} GDPW — weekly` : `${label} yield — weekly`}
+              title={isGdpw ? `SDS GDPW — weekly` : `${label} yield — weekly`}
               metric={metric}
             />
             <YieldTrendChart
               data={summary.monthly || []}
-              title={isGdpw ? `${label} GDPW — monthly` : `${label} yield — monthly`}
+              title={isGdpw ? `SDS GDPW — monthly` : `${label} yield — monthly`}
               metric={metric}
             />
           </section>

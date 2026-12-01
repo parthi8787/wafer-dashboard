@@ -69,7 +69,7 @@ export function YieldTrendChart({
 }) {
   const isGdpw = metric === 'gdpw'
   const lineKey = isGdpw ? 'gdpw' : 'yieldPct'
-  const lineName = isGdpw ? 'GDPW' : 'Yield %'
+  const lineName = isGdpw ? 'SDS GDPW' : 'Yield %'
 
   return (
     <div className="panel panel-pad">
@@ -77,7 +77,7 @@ export function YieldTrendChart({
       <p className="panel-sub">
         {subtitle ||
           (isGdpw
-            ? 'GDPW = good dies (curibin 1) ÷ wafers · bars = wafers'
+            ? 'SDS GDPW = passing dies (curibin 1) ÷ wafers · bars = wafers'
             : 'Yield % = pass ÷ yield-eligible dies (SDT/SDE: dies − bin 93) · bars = wafers')}
       </p>
       <div className="probe-chart">
@@ -117,8 +117,8 @@ export function YieldTrendChart({
                 if (name === 'Yield %' && typeof value === 'number') {
                   return [`${value.toFixed(1)}%`, name]
                 }
-                if (name === 'GDPW' && typeof value === 'number') {
-                  return [value.toFixed(1), name]
+                if (name === 'SDS GDPW' && typeof value === 'number') {
+                  return [value.toFixed(0), name]
                 }
                 return [value, name]
               }}

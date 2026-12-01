@@ -17,7 +17,8 @@ const FLOWS = [
   {
     code: SDS_LCODE,
     label: 'SDS',
-    blurb: 'First flow · GDPW = good dies (curibin 1) ÷ wafers · bin 93 hidden from pareto',
+    blurb:
+      'First flow · SDS GDPW = passing dies (curibin 1) ÷ wafers · bin 93 hidden from pareto',
     metric: 'gdpw' as const,
   },
   {
@@ -235,8 +236,8 @@ export function ProbeDashboard() {
             Sort<span>Yield</span>
           </div>
           <p className="brand-sub">
-            Probe / sort · SDS = GDPW · SDT/SDE = yield % · Avg GDPW = SDS×SDT×SDE · Avg TT
-            on good bin only
+            Probe / sort · SDS GDPW = pass ÷ wafers · SDT/SDE = yield % · Avg GDPW =
+            SDS×SDT×SDE · Avg TT on good bin only
           </p>
         </div>
         <AppNav />
@@ -246,7 +247,7 @@ export function ProbeDashboard() {
         <div className="avg-gdpw-banner-hero">
           <div className="kpi-label">Avg GDPW</div>
           <div className="avg-gdpw-banner-value">
-            {loading && !hasSds ? '…' : avgGdpw == null ? '—' : fmt(avgGdpw, 1)}
+            {loading && !hasSds ? '…' : avgGdpw == null ? '—' : fmt(avgGdpw, 0)}
           </div>
           <p className="avg-gdpw-banner-formula">
             Accumulation of SDS, SDT, SDE.
@@ -254,17 +255,17 @@ export function ProbeDashboard() {
         </div>
         <div className="avg-gdpw-banner-parts">
           <div className="panel panel-pad probe-kpi">
-            <div className="kpi-label">SDS</div>
-            <div className="kpi-value">{hasSds ? fmt(sds?.kpis.gdpw, 1) : '—'}</div>
+            <div className="kpi-label">SDS GDPW</div>
+            <div className="kpi-value">{hasSds ? fmt(sds?.kpis.gdpw, 0) : '—'}</div>
           </div>
           <div className="panel panel-pad probe-kpi">
-            <div className="kpi-label">SDT</div>
+            <div className="kpi-label">SDT yield</div>
             <div className="kpi-value">
               {hasSdt ? `${fmt(sdt?.kpis.yieldPct, 1)}%` : '—'}
             </div>
           </div>
           <div className="panel panel-pad probe-kpi">
-            <div className="kpi-label">SDE</div>
+            <div className="kpi-label">SDE yield</div>
             <div className="kpi-value">
               {hasSde ? `${fmt(sde?.kpis.yieldPct, 1)}%` : '—'}
             </div>

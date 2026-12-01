@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import {
   ensureProbeLoaded,
   getProbeDies,
+  getProbeState,
   getProbeWafer,
 } from '@/lib/probe/csvStore'
 import { yieldPct } from '@/lib/probe/lcode'
@@ -22,13 +23,22 @@ export async function GET(
   }
 
   const { lotid, wafscribe } = await context.params
-  const id = `${decodeURIComponent(lotid)}|${decodeURIComponent(wafscribe)}`
-  const wafer = getProbeWafer(id)
+  const lot = decodeURIComponent(lotid)
+  const scribe = decodeURIComponent(wafscribe)
+  const lcode = new URL(_req.url).searchParams.get('lcode') || ''
+  const id = lcode ? `${lot}|${scribe}|${lcode}` : `${lot}|${scribe}`
+  let wafer = getProbeWafer(id)
+  // Legacy callers without lcode: match first wafer for lot+scribe.
+  if (!wafer && !lcode) {
+    wafer =
+      getProbeState().wafers.find((w) => w.lotid === lot && w.wafscribe === scribe) ||
+      null
+  }
   if (!wafer) {
     return NextResponse.json({ error: 'Wafer not found' }, { status: 404 })
   }
 
-  const dies = getProbeDies(id)
+  const dies = getProbeDies(wafer.id)
   return NextResponse.json({
     wafer: {
       id: wafer.id,

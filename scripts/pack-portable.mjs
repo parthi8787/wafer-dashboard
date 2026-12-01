@@ -33,13 +33,16 @@ function write(file, text) {
 }
 
 console.log('=== Building Next.js standalone ===')
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-const build = spawnSync(npmCmd, ['run', 'build'], {
+// Call the Next CLI via node: spawning npm.cmd with shell:false fails silently
+// (EINVAL) on Windows with Node >= 20.12.
+const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next')
+const build = spawnSync(process.execPath, [nextBin, 'build', '--webpack'], {
   cwd: root,
   stdio: 'inherit',
   shell: false,
   windowsHide: true,
 })
+if (build.error) console.error('Build failed to start:', build.error.message)
 if (build.status !== 0) process.exit(build.status || 1)
 
 const standalone = path.join(root, '.next', 'standalone')

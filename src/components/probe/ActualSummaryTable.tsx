@@ -6,6 +6,8 @@ type PeriodCol = {
   kind: 'month' | 'quarter' | 'week'
   wafers: number
   yieldPct: number
+  /** Good dies per wafer (pass ÷ wafers). Used when metric="gdpw". */
+  gdpw?: number
   avgTtime: number
   tpName?: string
 }
@@ -24,6 +26,7 @@ export function ActualSummaryTable({
   showTp = false,
   volumeLabel = 'Wafers',
   hideAvgTt = false,
+  metric = 'yield',
 }: {
   title: string
   columns: PeriodCol[]
@@ -31,6 +34,8 @@ export function ActualSummaryTable({
   /** Row label for volume counts (Wafers for probe, Volume for class). */
   volumeLabel?: string
   hideAvgTt?: boolean
+  /** SDS uses gdpw; SDT/SDE/class use yield %. */
+  metric?: 'yield' | 'gdpw'
 }) {
   if (!columns.length) {
     return (
@@ -87,10 +92,14 @@ export function ActualSummaryTable({
               </tr>
             )}
             <tr>
-              <th className="actual-row-label">Yield</th>
+              <th className="actual-row-label">
+                {metric === 'gdpw' ? 'GDPW' : 'Yield'}
+              </th>
               {columns.map((c) => (
                 <td key={`${c.key}-y`} className="actual-yield">
-                  {fmtNum(c.yieldPct, 1)}%
+                  {metric === 'gdpw'
+                    ? fmtNum(c.gdpw ?? (c.wafers ? 0 : NaN), 1)
+                    : `${fmtNum(c.yieldPct, 1)}%`}
                 </td>
               ))}
             </tr>
@@ -108,7 +117,9 @@ export function ActualSummaryTable({
       <p className="actual-note">
         {hideAvgTt
           ? 'Yield = pass ÷ units · Volume = class units tested'
-          : 'Avg TT = mean ttime on good bin (curibin 1) only · Yield: SDS = pass ÷ all dies; SDT/SDE = pass ÷ (dies − bin 93) · Pareto: bin 93 hidden on SDS/SDT/SDE'}
+          : metric === 'gdpw'
+            ? 'GDPW = good dies (curibin 1) ÷ wafers · Avg TT on good bin only · Pareto: bin 93 hidden'
+            : 'Avg TT = mean ttime on good bin (curibin 1) only · Yield: SDT/SDE = pass ÷ (dies − bin 93) · Pareto: bin 93 hidden on SDS/SDT/SDE'}
         {showTp ? ' · TP name = test program (prgnm)' : ''}
       </p>
     </div>

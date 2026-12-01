@@ -48,6 +48,7 @@ type TrendPoint = {
   label: string
   wafers: number
   yieldPct: number
+  gdpw?: number
   avgTtime: number
 }
 
@@ -56,19 +57,28 @@ export function YieldTrendChart({
   title,
   volumeLabel = 'Wafers',
   subtitle,
+  metric = 'yield',
 }: {
   data: TrendPoint[]
   title: string
   /** Right-axis / bar series label (Wafers for probe, Volume for class). */
   volumeLabel?: string
   subtitle?: string
+  /** SDS uses gdpw; others use yield %. */
+  metric?: 'yield' | 'gdpw'
 }) {
+  const isGdpw = metric === 'gdpw'
+  const lineKey = isGdpw ? 'gdpw' : 'yieldPct'
+  const lineName = isGdpw ? 'GDPW' : 'Yield %'
+
   return (
     <div className="panel panel-pad">
       <h2 className="panel-title">{title}</h2>
       <p className="panel-sub">
         {subtitle ||
-          'Yield % = pass ÷ yield-eligible dies (SDS: all dies; SDT/SDE: dies − bin 93) · bars = wafers'}
+          (isGdpw
+            ? 'GDPW = good dies (curibin 1) ÷ wafers · bars = wafers'
+            : 'Yield % = pass ÷ yield-eligible dies (SDT/SDE: dies − bin 93) · bars = wafers')}
       </p>
       <div className="probe-chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -77,10 +87,10 @@ export function YieldTrendChart({
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6b7f93' }} />
             <YAxis
               yAxisId="yield"
-              domain={[0, 100]}
+              domain={isGdpw ? [0, 'auto'] : [0, 100]}
               tick={{ fontSize: 11, fill: '#6b7f93' }}
               label={{
-                value: 'Yield %',
+                value: lineName,
                 angle: -90,
                 position: 'insideLeft',
                 fill: '#6b7f93',
@@ -107,6 +117,9 @@ export function YieldTrendChart({
                 if (name === 'Yield %' && typeof value === 'number') {
                   return [`${value.toFixed(1)}%`, name]
                 }
+                if (name === 'GDPW' && typeof value === 'number') {
+                  return [value.toFixed(1), name]
+                }
                 return [value, name]
               }}
             />
@@ -122,18 +135,22 @@ export function YieldTrendChart({
             <Line
               yAxisId="yield"
               type="monotone"
-              dataKey="yieldPct"
-              name="Yield %"
+              dataKey={lineKey}
+              name={lineName}
               stroke="#1b8a5a"
               strokeWidth={2.5}
               dot={{ r: 4 }}
             >
               <LabelList
-                dataKey="yieldPct"
+                dataKey={lineKey}
                 position="top"
                 offset={8}
                 formatter={(v) =>
-                  v == null || Number.isNaN(Number(v)) ? '' : `${Number(v).toFixed(1)}%`
+                  v == null || Number.isNaN(Number(v))
+                    ? ''
+                    : isGdpw
+                      ? `${Number(v).toFixed(1)}`
+                      : `${Number(v).toFixed(1)}%`
                 }
                 style={{
                   fill: '#1b8a5a',

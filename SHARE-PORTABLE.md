@@ -38,17 +38,18 @@ See `SETUP-FOR-OTHER-USERS.txt` and `ONEDRIVE-PUBLISH.md`.
 "localSyncFolder": "C:/Users/THEIR_NAME/OneDrive - Altera/wafer dashboard"
 ```
 
-4. Double-click **`PULL-CSV-AND-START.bat`**  
-   - Copies CSVs into `data\`  
+4. Double-click **`START-DASHBOARD.bat`**  
+   - Copies CSVs into `data\` from OneDrive  
    - Starts http://localhost:5173  
    - First run may download portable Node LTS  
+   (`PULL-CSV-AND-START.bat` is the same action.)
 
 ### Manual CSV drop
 
 1. Unzip the folder  
 2. Drop class CSVs into `data\bin-analysis\`  
 3. Drop probe CSVs into `data\probe\`  
-4. Double-click **`START-DASHBOARD.bat`**
+4. Double-click **`START-DASHBOARD.bat`** (still starts even if OneDrive sync is not set up)
 
 No GitHub, no Python, no Cursor, no manual Node install, no `npm install` on their PC.
 

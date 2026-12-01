@@ -112,23 +112,9 @@ for (const name of [
 write(
   path.join(out, 'PULL-CSV-AND-START.bat'),
   `@echo off
+REM Same as START-DASHBOARD.bat (syncs OneDrive CSVs, then starts).
 setlocal EnableExtensions
 cd /d "%~dp0"
-
-echo.
-echo === Wafer Dashboard: PULL CSV + START (portable) ===
-echo Syncs CSVs from OneDrive, then starts the app. No git pull.
-echo.
-
-call "%~dp0sync-csv-from-onedrive.bat"
-if errorlevel 1 (
-  echo.
-  echo Tip: edit onedrive-data.config.json → localSyncFolder
-  echo See SETUP-FOR-OTHER-USERS.txt
-  pause
-  exit /b 1
-)
-
 call "%~dp0START-DASHBOARD.bat"
 `,
 )
@@ -141,7 +127,23 @@ cd /d "%~dp0"
 
 echo.
 echo === Wafer Dashboard (portable) ===
+echo Syncs CSVs from OneDrive, then starts the app.
 echo.
+
+REM Pull latest CSVs from synced OneDrive (wafer-data + class-units)
+if exist "%~dp0sync-csv-from-onedrive.bat" (
+  call "%~dp0sync-csv-from-onedrive.bat"
+  if errorlevel 1 (
+    echo.
+    echo CSV sync skipped/failed — starting with files already in data\\
+    echo Tip: set localSyncFolder in onedrive-data.config.json
+    echo See SETUP-FOR-OTHER-USERS.txt
+    echo.
+  )
+) else (
+  echo sync-csv-from-onedrive.bat missing — using existing data\\ CSVs only.
+  echo.
+)
 
 call "%~dp0ENSURE-NODE.bat"
 if errorlevel 1 (
@@ -169,7 +171,6 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":5173 .*LISTENING"') d
 echo Data folders:
 echo   %cd%\\data\\bin-analysis\\   ^(class-units.csv^)
 echo   %cd%\\data\\probe\\          ^(wafer-data.csv^)
-echo Tip: PULL-CSV-AND-START.bat syncs those from OneDrive first.
 echo.
 echo Starting http://localhost:5173
 echo Press Ctrl+C to stop.
@@ -200,11 +201,12 @@ Who this is for
 Coworkers who should NOT need Git, Cursor, or Python.
 No manual Node install required (first run can download portable Node LTS).
 
-Recommended every day
----------------------
-Double-click PULL-CSV-AND-START.bat
+Every day
+---------
+Double-click START-DASHBOARD.bat
   - Copies wafer-data.csv + class-units.csv from synced OneDrive
   - Starts http://localhost:5173
+(PULL-CSV-AND-START.bat does the same thing.)
 
 First-time OneDrive setup (once per PC)
 ---------------------------------------
@@ -220,6 +222,7 @@ Manual CSV drop (no OneDrive)
 1. Copy class CSV → data\\bin-analysis\\
 2. Copy probe CSV → data\\probe\\
 3. Double-click START-DASHBOARD.bat
+   (OneDrive sync may warn; app still starts with your dropped files.)
 
 App updates (no Git)
 --------------------
@@ -238,12 +241,11 @@ write(
   path.join(out, 'README-SHARE.txt'),
   `Share this whole "wafer-dashboard-portable" folder (or zip it).
 
-Coworkers (recommended):
+Coworkers:
   1. Add OneDrive shortcut to shared "wafer dashboard"
   2. Set localSyncFolder in onedrive-data.config.json (once)
-  3. Double-click PULL-CSV-AND-START.bat
-
-Or: drop CSVs into data\\ and run START-DASHBOARD.bat
+  3. Double-click START-DASHBOARD.bat
+     (syncs CSVs from OneDrive, then starts)
 
 Later: UPDATE-DASHBOARD.bat refreshes the app from OneDrive (keeps CSVs).
 See SETUP-FOR-OTHER-USERS.txt

@@ -100,6 +100,7 @@ for (const name of [
   'ENSURE-NODE.bat',
   'download-node-lts.ps1',
   'sync-csv-from-onedrive.bat',
+  'sync-csv-from-onedrive.ps1',
   'onedrive-data.config.json',
   'SETUP-FOR-OTHER-USERS.txt',
 ]) {
@@ -130,14 +131,20 @@ echo === Wafer Dashboard (portable) ===
 echo Syncs CSVs from OneDrive, then starts the app.
 echo.
 
-REM Pull latest CSVs from synced OneDrive (wafer-data + class-units)
+REM Pull latest CSVs from OneDrive (local sync and/or probeCsvUrl/classCsvUrl)
 if exist "%~dp0sync-csv-from-onedrive.bat" (
   call "%~dp0sync-csv-from-onedrive.bat"
   if errorlevel 1 (
     echo.
-    echo CSV sync skipped/failed — starting with files already in data\\
-    echo Tip: set localSyncFolder in onedrive-data.config.json
-    echo See SETUP-FOR-OTHER-USERS.txt
+    if not exist "%~dp0data\\probe\\wafer-data.csv" if not exist "%~dp0data\\bin-analysis\\class-units.csv" (
+      echo No CSV files in data\\ — cannot start.
+      echo Fix OneDrive sync or set probeCsvUrl/classCsvUrl in onedrive-data.config.json
+      echo See SETUP-FOR-OTHER-USERS.txt
+      pause
+      exit /b 1
+    )
+    echo CSV sync failed — starting with whatever is already in data\\
+    echo Tip: set localSyncFolder or probeCsvUrl/classCsvUrl in onedrive-data.config.json
     echo.
   )
 ) else (

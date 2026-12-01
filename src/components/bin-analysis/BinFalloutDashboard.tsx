@@ -16,8 +16,7 @@ import {
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import { FP_PROGRAM_FAMILIES, LCODE_TEMP_FILTERS } from '@/lib/bin-analysis/types'
 
-const DEFAULT_PATH =
-  'data/bin-analysis/pparumjo_20261130_070108_20261130_150112_d033.csv'
+const DEFAULT_PATH = 'data/bin-analysis/class-units.csv'
 
 type BinOpt = { bin: number; count: number }
 
@@ -156,8 +155,8 @@ export function BinFalloutDashboard() {
         setConfig(cfg)
         const files = cfg.availableFiles || []
         const prefer =
-          files.find((f) => /pparumjo/i.test(f.label)) ||
           files.find((f) => f.label === 'class-units.csv') ||
+          files.find((f) => /pparumjo/i.test(f.label)) ||
           files[0]
         setPathInput(prefer?.value || DEFAULT_PATH)
         if (prefer?.value) {

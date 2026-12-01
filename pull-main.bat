@@ -3,7 +3,7 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 echo.
-echo === Pull latest main (code only — do not overwrite local CSV files) ===
+echo === Pull latest main (code only - do not overwrite local CSV files) ===
 echo.
 
 git checkout main

@@ -48,13 +48,13 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":5173 .*LISTENING"') d
 )
 
 if not exist "node_modules\" (
-  echo node_modules missing — running npm install...
+  echo node_modules missing - running npm install...
   call npm install
   if errorlevel 1 goto :fail
 )
 
 if not exist ".next\" (
-  echo No build found — running npm run build...
+  echo No build found - running npm run build...
   call npm run build
   if errorlevel 1 goto :fail
 ) else (

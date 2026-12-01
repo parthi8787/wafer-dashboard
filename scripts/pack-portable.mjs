@@ -1,6 +1,6 @@
 /**
  * Build a portable folder you can zip and share.
- * Recipients need only Node.js LTS — no Git, Python, or Cursor.
+ * Recipients need only Node.js LTS - no Git, Python, or Cursor.
  *
  * Usage: npm run pack:portable
  * Output: dist/wafer-dashboard-portable/
@@ -47,7 +47,7 @@ if (build.status !== 0) process.exit(build.status || 1)
 
 const standalone = path.join(root, '.next', 'standalone')
 if (!fs.existsSync(standalone)) {
-  console.error('Missing .next/standalone — is output: "standalone" set in next.config.ts?')
+  console.error('Missing .next/standalone - is output: "standalone" set in next.config.ts?')
   process.exit(1)
 }
 
@@ -68,7 +68,7 @@ if (fs.existsSync(publicSrc)) {
   copyDir(publicSrc, path.join(out, 'public'))
 }
 
-// Data folders — always ship the two deploy CSVs (no size cap)
+// Data folders - always ship the two deploy CSVs (no size cap)
 mkdirp(path.join(out, 'data', 'bin-analysis'))
 mkdirp(path.join(out, 'data', 'probe'))
 
@@ -145,8 +145,8 @@ for (const src of classSrcCandidates) {
     break
   }
 }
-if (!gotProbe) console.warn('  WARN: wafer-data.csv not found — portable will need OneDrive sync')
-if (!gotClass) console.warn('  WARN: class-units.csv not found — portable will need OneDrive sync')
+if (!gotProbe) console.warn('  WARN: wafer-data.csv not found - portable will need OneDrive sync')
+if (!gotClass) console.warn('  WARN: class-units.csv not found - portable will need OneDrive sync')
 
 // Also copy other small bin-analysis CSVs as extras (optional samples)
 const baDir = path.join(root, 'data', 'bin-analysis')
@@ -157,6 +157,19 @@ if (fs.existsSync(baDir)) {
     const src = path.join(baDir, name)
     if (fs.statSync(src).size <= 3 * 1024 * 1024) {
       fs.copyFileSync(src, path.join(out, 'data', 'bin-analysis', name))
+    }
+  }
+}
+
+function assertAsciiScripts(dir) {
+  // Windows PowerShell 5.1 reads BOM-less .ps1 as ANSI; one em dash breaks parsing.
+  for (const name of fs.readdirSync(dir)) {
+    if (!/\.(ps1|bat)$/i.test(name)) continue
+    const text = fs.readFileSync(path.join(dir, name), 'utf8')
+    const bad = text.match(/[^\x00-\x7F]/)
+    if (bad) {
+      console.error(`Non-ASCII character in ${name}: U+${bad[0].codePointAt(0).toString(16)}`)
+      process.exit(1)
     }
   }
 }
@@ -210,18 +223,18 @@ if exist "%~dp0sync-csv-from-onedrive.bat" (
   if errorlevel 1 (
     echo.
     if not exist "%~dp0data\\probe\\wafer-data.csv" if not exist "%~dp0data\\bin-analysis\\class-units.csv" (
-      echo No CSV files in data\\ — cannot start.
+      echo No CSV files in data\\ - cannot start.
       echo Fix OneDrive sync or set probeCsvUrl/classCsvUrl in onedrive-data.config.json
       echo See SETUP-FOR-OTHER-USERS.txt
       pause
       exit /b 1
     )
-    echo CSV sync failed — starting with whatever is already in data\\
+    echo CSV sync failed - starting with whatever is already in data\\
     echo Tip: set localSyncFolder or probeCsvUrl/classCsvUrl in onedrive-data.config.json
     echo.
   )
 ) else (
-  echo sync-csv-from-onedrive.bat missing — using existing data\\ CSVs only.
+  echo sync-csv-from-onedrive.bat missing - using existing data\\ CSVs only.
   echo.
 )
 
@@ -273,7 +286,7 @@ if errorlevel 1 (
 
 write(
   path.join(out, 'HOW-TO-USE.txt'),
-  `Wafer Dashboard — portable package
+  `Wafer Dashboard - portable package
 =================================
 
 Who this is for
@@ -299,8 +312,8 @@ First-time OneDrive setup (once per PC)
 
 Manual CSV drop (no OneDrive)
 -----------------------------
-1. Copy class CSV → data\\bin-analysis\\
-2. Copy probe CSV → data\\probe\\
+1. Copy class CSV -> data\\bin-analysis\\
+2. Copy probe CSV -> data\\probe\\
 3. Double-click START-DASHBOARD.bat
    (OneDrive sync may warn; app still starts with your dropped files.)
 
@@ -458,6 +471,8 @@ write(
     return `version=${ver}\nbuiltAt=${new Date().toISOString()}\n`
   })(),
 )
+
+assertAsciiScripts(out)
 
 console.log('')
 console.log('Portable package ready:')

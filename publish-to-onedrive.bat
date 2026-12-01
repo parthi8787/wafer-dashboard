@@ -13,7 +13,7 @@ echo.
 call npm run publish:onedrive
 if errorlevel 1 (
   echo.
-  echo Publish failed — see messages above.
+  echo Publish failed - see messages above.
   pause
   exit /b 1
 )

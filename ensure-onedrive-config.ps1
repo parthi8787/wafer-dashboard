@@ -79,9 +79,14 @@ if (Test-Path -LiteralPath $CfgPath) {
       $cfg[$p.Name] = $p.Value
     }
   } catch {
-    Write-Host "Existing config unreadable — recreating. ($($_.Exception.Message))"
+    Write-Host "Existing config unreadable - recreating. ($($_.Exception.Message))"
   }
 }
+
+# Older configs have empty CSV URLs; fill them with the release defaults
+$relBase = 'https://github.com/parthi8787/wafer-dashboard/releases/download/portable-latest/'
+if (-not $cfg['probeCsvUrl']) { $cfg['probeCsvUrl'] = $relBase + 'wafer-data.csv' }
+if (-not $cfg['classCsvUrl']) { $cfg['classCsvUrl'] = $relBase + 'class-units.csv' }
 
 # Always refresh appFolder to the folder that launched the bat
 $cfg['appFolder'] = ($Root -replace '\\', '/')

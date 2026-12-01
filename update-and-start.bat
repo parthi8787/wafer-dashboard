@@ -5,7 +5,7 @@ cd /d "%~dp0"
 echo.
 echo === Wafer Dashboard: LATEST (main) ===
 echo This pulls origin/main, rebuilds, then opens http://localhost:5173
-echo (Do NOT use run-v0.0.bat — that opens the frozen old Version 0.0.)
+echo (Do NOT use run-v0.0.bat - that opens the frozen old Version 0.0.)
 echo.
 
 REM --- always switch to latest main ---
@@ -46,7 +46,7 @@ echo Browser will open in a few seconds...
 echo Press Ctrl+C to stop the server.
 echo.
 
-REM Simple open — do NOT nest escaped quotes (that causes Windows cannot find '\')
+REM Simple open - do NOT nest escaped quotes (that causes Windows cannot find '\')
 start /b cmd /c "timeout /t 5 /nobreak >nul & start http://localhost:5173"
 
 call npm start

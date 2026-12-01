@@ -13,7 +13,7 @@ echo.
 echo Creating zip...
 powershell -NoProfile -Command "Compress-Archive -Path 'dist\wafer-dashboard-portable\*' -DestinationPath 'dist\wafer-dashboard-portable.zip' -Force"
 if errorlevel 1 (
-  echo Zip step failed — you can still zip dist\wafer-dashboard-portable manually.
+  echo Zip step failed - you can still zip dist\wafer-dashboard-portable manually.
 ) else (
   echo.
   echo Ready to share:

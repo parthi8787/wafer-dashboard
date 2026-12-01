@@ -2,10 +2,10 @@
  * Build portable zip and publish to OneDrive (overwrite same filename).
  *
  * Modes (first that works):
- * 1) Microsoft Graph upload — needs env:
+ * 1) Microsoft Graph upload - needs env:
  *      AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET
  *      optional ONEDRIVE_USER (defaults to config.driveUser)
- * 2) Local OneDrive sync folder copy — config.localSyncFolder or
+ * 2) Local OneDrive sync folder copy - config.localSyncFolder or
  *      env WAFER_ONEDRIVE_FOLDER / common OneDrive paths
  *
  * Usage: npm run publish:onedrive
@@ -67,7 +67,7 @@ function run(cmd, args) {
 
 function zipPortable() {
   if (!fs.existsSync(portableDir)) {
-    console.error('Missing portable folder — run pack first')
+    console.error('Missing portable folder - run pack first')
     process.exit(1)
   }
   fs.mkdirSync(path.dirname(zipPath), { recursive: true })
@@ -264,7 +264,7 @@ async function main() {
       await uploadViaGraph(token)
       published = true
     } else {
-      console.log('Graph credentials not set — trying local OneDrive sync folder…')
+      console.log('Graph credentials not set - trying local OneDrive sync folder...')
     }
   } catch (err) {
     console.warn('Graph upload failed:', err.message)
@@ -279,13 +279,13 @@ async function main() {
     console.error(`
 Could not publish automatically.
 
-Option A — local OneDrive sync:
+Option A - local OneDrive sync:
   1. Sync "wafer dashboard" folder to this PC
   2. Set localSyncFolder in onedrive-publish.config.json
      or set env WAFER_ONEDRIVE_FOLDER to that folder
   3. Re-run: npm run publish:onedrive
 
-Option B — GitHub Actions / Graph:
+Option B - GitHub Actions / Graph:
   Set secrets AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET
   App needs Files.ReadWrite.All (application) + admin consent
   Optional: ONEDRIVE_USER=${config.driveUser}

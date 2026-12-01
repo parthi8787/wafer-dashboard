@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 echo.
 echo === Wafer Dashboard: START ONLY ===
-echo No git pull / no update — starts the app already on this PC.
+echo No git pull / no update - starts the app already on this PC.
 echo Opens http://localhost:5173
 echo.
 echo To pull latest code instead, use update-and-start.bat
@@ -24,13 +24,13 @@ if errorlevel 1 (
 )
 
 if not exist "node_modules\" (
-  echo node_modules missing — running npm install...
+  echo node_modules missing - running npm install...
   call npm install
   if errorlevel 1 goto :fail
 )
 
 if not exist ".next\" (
-  echo No build found — running npm run build...
+  echo No build found - running npm run build...
   call npm run build
   if errorlevel 1 goto :fail
 ) else (

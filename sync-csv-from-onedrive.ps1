@@ -102,7 +102,7 @@ function Download-One([string]$Url, [string]$Dst, [string]$Label) {
   try {
     Invoke-WebRequest -Uri $u -OutFile $Dst -UseBasicParsing
     $len = (Get-Item -LiteralPath $Dst).Length
-    if ($len -lt 64) { throw "Downloaded file too small ($len bytes) — link may need browser login" }
+    if ($len -lt 64) { throw "Downloaded file too small ($len bytes) - link may need browser login" }
     Write-Host ("  OK  ({0:N0} bytes)" -f $len)
     return $true
   } catch {
@@ -136,7 +136,7 @@ function Download-Graph([string]$RemoteRel, [string]$Dst, [string]$Label, [strin
   if (-not $Token) { return $false }
   $remotePath = ($folderName + '/' + ($RemoteRel -replace '\\', '/')).Trim('/')
   $encoded = ($remotePath.Split('/') | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'
-  $url = "https://graph.microsoft.com/v1.0/users/$([uri]::EscapeDataString($driveUser))/drive/root:/$encoded:/content"
+  $url = "https://graph.microsoft.com/v1.0/users/$([uri]::EscapeDataString($driveUser))/drive/root:/${encoded}:/content"
   Write-Host "Downloading $Label via Microsoft Graph ..."
   Write-Host "  $remotePath"
   try {

@@ -181,6 +181,8 @@ for (const name of [
   'ensure-onedrive-config.ps1',
   'sync-csv-from-onedrive.bat',
   'sync-csv-from-onedrive.ps1',
+  'push-update-to-onedrive.ps1',
+  'PUSH-UPDATE-TO-ONEDRIVE.bat',
   'start_dashboard.bat',
   'onedrive-data.config.json',
   'onedrive-secrets.example.json',

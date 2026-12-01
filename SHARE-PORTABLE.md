@@ -14,7 +14,8 @@ npm run pack:portable
 Then either:
 
 - Zip `dist\wafer-dashboard-portable\` and send it, **or**
-- Run `publish-to-onedrive.bat` so `wafer-dashboard-portable.zip` lands in OneDrive
+- Run `.\publish-to-onedrive.bat` so `wafer-dashboard-portable.zip` lands in OneDrive
+  (PowerShell requires the `.\` prefix)
 
 Also share the OneDrive **wafer dashboard** data folders (so they can sync CSVs):
 

@@ -7,6 +7,8 @@ echo === Pack + publish to OneDrive (overwrite old zip) ===
 echo Folder: wafer dashboard
 echo File:   wafer-dashboard-portable.zip
 echo.
+echo Tip ^(PowerShell^): run  .\publish-to-onedrive.bat
+echo.
 
 call npm run publish:onedrive
 if errorlevel 1 (

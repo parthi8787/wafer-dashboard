@@ -19,8 +19,19 @@ if errorlevel 1 (
   goto :fail
 )
 
+REM --- keep local CSV data (copied back after pull); back up local config, then reset it so the pull can run ---
+if not exist ".\_csv_keep\bin-analysis" mkdir ".\_csv_keep\bin-analysis"
+if not exist ".\_csv_keep\probe" mkdir ".\_csv_keep\probe"
+copy /Y "data\bin-analysis\*.csv" ".\_csv_keep\bin-analysis\" >nul 2>&1
+copy /Y "data\probe\*.csv" ".\_csv_keep\probe\" >nul 2>&1
+copy /Y "onedrive-publish.config.json" ".\_csv_keep\onedrive-publish.config.json.bak" >nul 2>&1
+git checkout -- data/bin-analysis data/probe onedrive-publish.config.json >nul 2>&1
+
 git pull origin main
 if errorlevel 1 goto :fail
+
+copy /Y ".\_csv_keep\bin-analysis\*.csv" "data\bin-analysis\" >nul 2>&1
+copy /Y ".\_csv_keep\probe\*.csv" "data\probe\" >nul 2>&1
 
 echo.
 echo On branch:

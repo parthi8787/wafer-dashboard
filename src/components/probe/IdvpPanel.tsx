@@ -19,10 +19,9 @@ import {
 } from '@/lib/probe/periods'
 
 const FAIL_BIN = 701
-const COMPARE_BIN = 1
 const FAIL_COLOR = '#dc2626'
 const FAIL_STROKE = '#7f1d1d'
-const COMPARE_COLOR = '#2563eb'
+const GOOD_COLOR = '#2563eb'
 /** Circle radius; the triangle is drawn with the same 12px height. */
 const MARKER_R = 6
 
@@ -111,8 +110,12 @@ function fmt(n: number | null | undefined, digits = 0) {
   })
 }
 
+function isGoodBin(bin: number) {
+  return bin >= 100 && bin <= 199
+}
+
 function binColor(bin: number) {
-  return bin === FAIL_BIN ? FAIL_COLOR : COMPARE_COLOR
+  return bin === FAIL_BIN ? FAIL_COLOR : GOOD_COLOR
 }
 
 const tipStyle: CSSProperties = {
@@ -182,6 +185,7 @@ function ScatterPlot({
   unit,
   measureIndex,
   dies,
+  bins,
   hidden,
   view,
   domain,
@@ -191,6 +195,7 @@ function ScatterPlot({
   unit: string
   measureIndex: number
   dies: Die[]
+  bins: number[]
   hidden: Set<number>
   view: 'weekly' | 'monthly'
   domain: [number, number]
@@ -219,8 +224,8 @@ function ScatterPlot({
 
   const ticks = useMemo(() => buildTicks(domain[0], domain[1], view), [domain, view])
 
-  // Bin 1 first (behind), bin 701 on top.
-  const drawOrder = [COMPARE_BIN, FAIL_BIN]
+  // Good bins first (behind), bin 701 on top.
+  const drawOrder = [...bins.filter(isGoodBin), ...(bins.includes(FAIL_BIN) ? [FAIL_BIN] : [])]
 
   return (
     <div>
@@ -286,9 +291,9 @@ function ScatterPlot({
                         cx={cx}
                         cy={cy}
                         r={MARKER_R}
-                        fill={COMPARE_COLOR}
+                        fill={GOOD_COLOR}
                         fillOpacity={0.55}
-                        stroke={COMPARE_COLOR}
+                        stroke={GOOD_COLOR}
                         strokeWidth={1}
                       />
                     )
@@ -387,17 +392,18 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
   const shown = summary?.meta.shownMeasures || []
   const periods = summary ? summary.periods[view] : []
   const single = measure !== 'all'
+  const binNums = summary?.bins.map((b) => b.bin) || []
 
   return (
     <section className="panel panel-pad">
       <div className="section-head" style={{ marginBottom: 12 }}>
         <div>
           <h2 className="panel-title">
-            IDVP parametrics — bin {FAIL_BIN} vs bin {COMPARE_BIN}
+            IDVP parametrics — bin {FAIL_BIN} vs good bins 1xx
           </h2>
           <p className="panel-meta">
             Each dot is one die · x = test date · y = {stat} of the measurement · red triangle
-            = bin {FAIL_BIN} · blue circle = bin {COMPARE_BIN}
+            = bin {FAIL_BIN} · blue circle = good bins 1xx (100–199)
             {t && t.shown < t.dies
               ? ` · showing ${fmt(t.shown)} of ${fmt(t.dies)} dies (every bin ${FAIL_BIN} die kept)`
               : ''}
@@ -515,6 +521,7 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
               unit={stat}
               measureIndex={0}
               dies={summary.dies}
+              bins={binNums}
               hidden={hidden}
               view={view}
               domain={domain}
@@ -529,6 +536,7 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
                   unit={stat}
                   measureIndex={i}
                   dies={summary.dies}
+                  bins={binNums}
                   hidden={hidden}
                   view={view}
                   domain={domain}
@@ -548,8 +556,8 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
                     <th>Bin {FAIL_BIN}</th>
                     <th>Bin {FAIL_BIN} %</th>
                     <th>Median (bin {FAIL_BIN})</th>
-                    <th>Median (bin {COMPARE_BIN})</th>
-                    <th>Δ vs bin {COMPARE_BIN}</th>
+                    <th>Median (good 1xx)</th>
+                    <th>Δ vs good 1xx</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -577,7 +585,7 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
           {!single && (
             <p className="panel-meta" style={{ marginTop: 10 }}>
               Pick one measurement to see the per-{view === 'weekly' ? 'week' : 'month'} bin{' '}
-              {FAIL_BIN} vs bin {COMPARE_BIN} comparison table.
+              {FAIL_BIN} vs good-bin (1xx) comparison table.
             </p>
           )}
         </>

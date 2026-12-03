@@ -13,7 +13,10 @@ import {
   type IdvpStat,
 } from './csvStore'
 
-export const IDVP_COMPARE_BIN = 1
+/** Good/passing bins are the 1xx family (100-199). */
+export function isIdvpGoodBin(bin: number) {
+  return bin >= 100 && bin <= 199
+}
 
 const FLOW_CODES: Record<string, string> = {
   SDS: SDS_LCODE,
@@ -129,7 +132,7 @@ export function runIdvpQuery(data: IdvpData, q: IdvpQuery) {
     if (d < 0) continue
     if (d < from || d > to) continue
     const b = data.bin[i]
-    if (b !== IDVP_FAIL_BIN && b !== IDVP_COMPARE_BIN) continue
+    if (b !== IDVP_FAIL_BIN && !isIdvpGoodBin(b)) continue
     if (d < dayMin) dayMin = d
     if (d > dayMax) dayMax = d
     binCounts.set(b, (binCounts.get(b) || 0) + 1)

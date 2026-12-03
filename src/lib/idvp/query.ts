@@ -13,6 +13,8 @@ import {
   type IdvpStat,
 } from './csvStore'
 
+export const IDVP_COMPARE_BIN = 1
+
 const FLOW_CODES: Record<string, string> = {
   SDS: SDS_LCODE,
   SDT: SDT_LCODE,
@@ -126,9 +128,10 @@ export function runIdvpQuery(data: IdvpData, q: IdvpQuery) {
     const d = data.day[i]
     if (d < 0) continue
     if (d < from || d > to) continue
+    const b = data.bin[i]
+    if (b !== IDVP_FAIL_BIN && b !== IDVP_COMPARE_BIN) continue
     if (d < dayMin) dayMin = d
     if (d > dayMax) dayMax = d
-    const b = data.bin[i]
     binCounts.set(b, (binCounts.get(b) || 0) + 1)
     if (b === IDVP_FAIL_BIN) failIdx.push(i)
     else otherIdx.push(i)

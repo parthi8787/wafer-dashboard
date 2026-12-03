@@ -19,20 +19,12 @@ import {
 } from '@/lib/probe/periods'
 
 const FAIL_BIN = 701
+const COMPARE_BIN = 1
 const FAIL_COLOR = '#dc2626'
 const FAIL_STROKE = '#7f1d1d'
-const OTHER_COLORS = [
-  '#64748b',
-  '#0f766e',
-  '#2563eb',
-  '#7c3aed',
-  '#0891b2',
-  '#65a30d',
-  '#ca8a04',
-  '#ea580c',
-  '#c026d3',
-  '#4338ca',
-]
+const COMPARE_COLOR = '#2563eb'
+/** Circle radius; the triangle is drawn with the same 12px height. */
+const MARKER_R = 6
 
 export type IdvpFilters = {
   dateFrom: string
@@ -119,10 +111,8 @@ function fmt(n: number | null | undefined, digits = 0) {
   })
 }
 
-function binColor(bin: number, otherBins: number[]) {
-  if (bin === FAIL_BIN) return FAIL_COLOR
-  const i = otherBins.indexOf(bin)
-  return OTHER_COLORS[(i < 0 ? 0 : i) % OTHER_COLORS.length]
+function binColor(bin: number) {
+  return bin === FAIL_BIN ? FAIL_COLOR : COMPARE_COLOR
 }
 
 const tipStyle: CSSProperties = {
@@ -192,7 +182,6 @@ function ScatterPlot({
   unit,
   measureIndex,
   dies,
-  bins,
   hidden,
   view,
   domain,
@@ -202,14 +191,11 @@ function ScatterPlot({
   unit: string
   measureIndex: number
   dies: Die[]
-  bins: number[]
   hidden: Set<number>
   view: 'weekly' | 'monthly'
   domain: [number, number]
   height: number
 }) {
-  const otherBins = useMemo(() => bins.filter((b) => b !== FAIL_BIN), [bins])
-
   const byBin = useMemo(() => {
     const map = new Map<number, Point[]>()
     dies.forEach((die, i) => {
@@ -233,8 +219,8 @@ function ScatterPlot({
 
   const ticks = useMemo(() => buildTicks(domain[0], domain[1], view), [domain, view])
 
-  // Others first (behind), bin 701 last (on top).
-  const drawOrder = [...otherBins, ...(bins.includes(FAIL_BIN) ? [FAIL_BIN] : [])]
+  // Bin 1 first (behind), bin 701 on top.
+  const drawOrder = [COMPARE_BIN, FAIL_BIN]
 
   return (
     <div>
@@ -274,7 +260,6 @@ function ScatterPlot({
               if (hidden.has(bin)) return null
               const data = byBin.get(bin) || []
               const isFail = bin === FAIL_BIN
-              const color = binColor(bin, otherBins)
               return (
                 <Scatter
                   key={bin}
@@ -284,17 +269,28 @@ function ScatterPlot({
                   shape={(p: unknown) => {
                     const { cx, cy } = p as { cx?: number; cy?: number }
                     if (cx == null || cy == null) return <g />
-                    return isFail ? (
+                    if (isFail) {
+                      const h = MARKER_R
+                      const w = MARKER_R * 1.15
+                      return (
+                        <polygon
+                          points={`${cx},${cy - h} ${cx + w},${cy + h} ${cx - w},${cy + h}`}
+                          fill={FAIL_COLOR}
+                          stroke={FAIL_STROKE}
+                          strokeWidth={1.5}
+                        />
+                      )
+                    }
+                    return (
                       <circle
                         cx={cx}
                         cy={cy}
-                        r={6}
-                        fill={FAIL_COLOR}
-                        stroke={FAIL_STROKE}
-                        strokeWidth={1.5}
+                        r={MARKER_R}
+                        fill={COMPARE_COLOR}
+                        fillOpacity={0.55}
+                        stroke={COMPARE_COLOR}
+                        strokeWidth={1}
                       />
-                    ) : (
-                      <circle cx={cx} cy={cy} r={2.6} fill={color} fillOpacity={0.5} />
                     )
                   }}
                 />
@@ -332,7 +328,6 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
     if (filters.prdct) qs.set('prdct', filters.prdct)
     if (filters.flows.length) qs.set('flows', filters.flows.join(','))
 
-    setLoading(true)
     fetch(`/api/probe/idvp/summary?${qs}`, { signal: ctl.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}))
@@ -354,9 +349,6 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
     return () => ctl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey, measure, stat])
-
-  const binList = useMemo(() => (summary?.bins || []).map((b) => b.bin), [summary])
-  const otherBins = useMemo(() => binList.filter((b) => b !== FAIL_BIN), [binList])
 
   const domain = useMemo<[number, number]>(() => {
     const t = summary?.totals
@@ -400,10 +392,12 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
     <section className="panel panel-pad">
       <div className="section-head" style={{ marginBottom: 12 }}>
         <div>
-          <h2 className="panel-title">IDVP parametrics — bin {FAIL_BIN} vs other bins</h2>
+          <h2 className="panel-title">
+            IDVP parametrics — bin {FAIL_BIN} vs bin {COMPARE_BIN}
+          </h2>
           <p className="panel-meta">
-            Each dot is one die · x = test date · y = {stat} of the FMAX measurement · red
-            = failing bin {FAIL_BIN}
+            Each dot is one die · x = test date · y = {stat} of the measurement · red triangle
+            = bin {FAIL_BIN} · blue circle = bin {COMPARE_BIN}
             {t && t.shown < t.dies
               ? ` · showing ${fmt(t.shown)} of ${fmt(t.dies)} dies (every bin ${FAIL_BIN} die kept)`
               : ''}
@@ -499,9 +493,11 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
                   <span
                     className="idvp-swatch"
                     style={{
-                      background: binColor(b.bin, otherBins),
-                      width: isFail ? 12 : 8,
-                      height: isFail ? 12 : 8,
+                      background: binColor(b.bin),
+                      width: 10,
+                      height: 10,
+                      borderRadius: isFail ? 0 : '50%',
+                      clipPath: isFail ? 'polygon(50% 0, 100% 100%, 0 100%)' : undefined,
                     }}
                   />
                   Bin {b.bin}
@@ -519,7 +515,6 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
               unit={stat}
               measureIndex={0}
               dies={summary.dies}
-              bins={binList}
               hidden={hidden}
               view={view}
               domain={domain}
@@ -534,7 +529,6 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
                   unit={stat}
                   measureIndex={i}
                   dies={summary.dies}
-                  bins={binList}
                   hidden={hidden}
                   view={view}
                   domain={domain}
@@ -554,8 +548,8 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
                     <th>Bin {FAIL_BIN}</th>
                     <th>Bin {FAIL_BIN} %</th>
                     <th>Median (bin {FAIL_BIN})</th>
-                    <th>Median (other bins)</th>
-                    <th>Δ vs other</th>
+                    <th>Median (bin {COMPARE_BIN})</th>
+                    <th>Δ vs bin {COMPARE_BIN}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -583,7 +577,7 @@ export function IdvpPanel({ filters }: { filters: IdvpFilters }) {
           {!single && (
             <p className="panel-meta" style={{ marginTop: 10 }}>
               Pick one measurement to see the per-{view === 'weekly' ? 'week' : 'month'} bin{' '}
-              {FAIL_BIN} vs other-bin comparison table.
+              {FAIL_BIN} vs bin {COMPARE_BIN} comparison table.
             </p>
           )}
         </>

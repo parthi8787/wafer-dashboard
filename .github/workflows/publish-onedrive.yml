@@ -35,11 +35,9 @@ jobs:
           gh release view portable-latest >/dev/null 2>&1 || \
             gh release create portable-latest --target "${GITHUB_SHA}" \
               --title "Portable (latest)" --notes "Rolling build used by UPDATE-DASHBOARD.bat and CSV sync."
-          gh release upload portable-latest \
-            dist/wafer-dashboard-portable.zip \
-            data/probe/wafer-data.csv \
-            data/bin-analysis/class-units.csv \
-            --clobber
+          files=(dist/wafer-dashboard-portable.zip data/probe/wafer-data.csv data/bin-analysis/class-units.csv)
+          [ -f data/probe/idvp-data.csv ] && files+=(data/probe/idvp-data.csv)
+          gh release upload portable-latest "${files[@]}" --clobber
 
       - name: Publish to OneDrive (optional, needs Azure secrets)
         continue-on-error: true

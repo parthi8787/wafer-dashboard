@@ -1489,3 +1489,68 @@ a {
   font-size: 0.86rem;
   color: var(--ink-soft);
 }
+
+/* IDVP parametrics */
+.idvp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.idvp-kpis {
+  margin-bottom: 12px;
+}
+.idvp-kpi-fail .kpi-value {
+  color: #dc2626;
+}
+.idvp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.idvp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f172a;
+  font: 500 12px 'IBM Plex Mono', monospace;
+  cursor: pointer;
+}
+.idvp-chip.fail {
+  border-color: #dc2626;
+  color: #991b1b;
+  font-weight: 700;
+  background: #fef2f2;
+}
+.idvp-chip.off {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.idvp-swatch {
+  display: inline-block;
+  border-radius: 50%;
+}
+.idvp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+.idvp-plot-title {
+  font: 600 12px 'IBM Plex Mono', monospace;
+  color: #0a2540;
+  margin: 0 0 4px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  .idvp-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -186,6 +186,21 @@ if (-not $okProbe -or -not $okClass) {
   }
 }
 
+# Optional IDVP parametric CSV (Sort Bin Analysis > IDVP). Never fails the sync.
+$idvpRel = if ($cfg.idvpRelativePath) { $cfg.idvpRelativePath -replace '/', '\' } else { 'probe\idvp-data.csv' }
+$idvpUrl = if ($cfg.idvpCsvUrl) { [string]$cfg.idvpCsvUrl } else { '' }
+$dstIdvp = Join-Path $dstProbeDir 'idvp-data.csv'
+$okIdvp = $false
+if ($od -and (Test-Path -LiteralPath (Join-Path $od $idvpRel))) {
+  $okIdvp = Copy-One (Join-Path $od $idvpRel) $dstIdvp 'data\probe\idvp-data.csv'
+}
+if (-not $okIdvp -and $idvpUrl) {
+  $okIdvp = Download-One $idvpUrl $dstIdvp 'data\probe\idvp-data.csv'
+}
+if (-not $okIdvp -and -not (Test-Path -LiteralPath $dstIdvp)) {
+  Write-Host 'IDVP csv not found (optional) - IDVP tab stays empty until probe\idvp-data.csv exists.'
+}
+
 if ($okProbe -and $okClass) {
   Write-Host ''
   Write-Host 'CSV sync OK.'

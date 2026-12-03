@@ -145,6 +145,13 @@ for (const src of classSrcCandidates) {
     break
   }
 }
+const idvpSrcCandidates = [
+  odRoot ? path.join(odRoot, 'probe', 'idvp-data.csv') : null,
+  path.join(root, 'data', 'probe', 'idvp-data.csv'),
+].filter(Boolean)
+for (const src of idvpSrcCandidates) {
+  if (copyIfExists(src, path.join(out, 'data', 'probe', 'idvp-data.csv'))) break
+}
 if (!gotProbe) console.warn('  WARN: wafer-data.csv not found - portable will need OneDrive sync')
 if (!gotClass) console.warn('  WARN: class-units.csv not found - portable will need OneDrive sync')
 

@@ -6,6 +6,7 @@
 | **0.1** | _(on main; tag when you freeze)_ | SDS + SDT + SDE on one probe page; LCode dropdown removed. |
 | **0.2** | _(on main)_ | Portable zip + auto Node LTS + OneDrive publish/update. |
 | **0.3** | _(on main)_ | No CSV Load UI; auto-load `wafer-data.csv` / `class-units.csv` only (legacy pparumjo ignored). |
+| **0.4** | _(on main)_ | Sort Bin Analysis: IDVP parametrics tab (scatter per measurement, bin 701 highlighted, weekly/monthly). Optional `data/probe/idvp-data.csv`. |
 
 ## Run Version 0.0
 

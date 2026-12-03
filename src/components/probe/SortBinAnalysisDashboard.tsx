@@ -9,6 +9,7 @@ import {
 } from '@/components/bin-analysis/BinFalloutChart'
 import { BinMultiSelect } from '@/components/bin-analysis/BinMultiSelect'
 import { CommonalityMap } from '@/components/bin-analysis/CommonalityMap'
+import { IdvpPanel } from '@/components/probe/IdvpPanel'
 import { LotMultiSelect } from '@/components/probe/LotMultiSelect'
 import { SDE_LCODE, SDS_LCODE, SDT_LCODE } from '@/lib/probe/lcode'
 
@@ -123,6 +124,8 @@ export function SortBinAnalysisDashboard() {
   const [config, setConfig] = useState<Config | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [filters, setFilters] = useState<Filters>(EMPTY)
+  const [applied, setApplied] = useState<Filters>(EMPTY)
+  const [view, setView] = useState<'fallout' | 'idvp'>('fallout')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -142,6 +145,7 @@ export function SortBinAnalysisDashboard() {
       if (next.mapMonths.length) qs.set('mapMonths', next.mapMonths.join(','))
       const data = await request<Summary>(`/api/probe/bin-analysis/summary?${qs}`)
       setSummary(data)
+      setApplied(next)
       if (!next.falloutBins.length && data.meta.falloutBins?.length) {
         setFilters((f) =>
           f.falloutBins.length ? f : { ...f, falloutBins: data.meta.falloutBins || [] },
@@ -340,7 +344,24 @@ export function SortBinAnalysisDashboard() {
         </div>
       </section>
 
-      {selectedBins.length > 0 && (
+      <div className="probe-chip-row" style={{ marginBottom: 14 }}>
+        <button
+          type="button"
+          className={`probe-chip ${view === 'fallout' ? 'active' : ''}`}
+          onClick={() => setView('fallout')}
+        >
+          Fallout &amp; commonality
+        </button>
+        <button
+          type="button"
+          className={`probe-chip ${view === 'idvp' ? 'active' : ''}`}
+          onClick={() => setView('idvp')}
+        >
+          IDVP parametrics
+        </button>
+      </div>
+
+      {view === 'fallout' && selectedBins.length > 0 && (
         <div className="probe-chip-row" style={{ marginBottom: 12 }}>
           {selectedBins.map((b) => (
             <span key={b} className="probe-chip active">
@@ -350,9 +371,9 @@ export function SortBinAnalysisDashboard() {
         </div>
       )}
 
-      {loading && !summary && <div className="panel state">Loading sort bin analysis…</div>}
+      {view === 'fallout' && loading && !summary && <div className="panel state">Loading sort bin analysis…</div>}
 
-      {summary && (
+      {view === 'fallout' && summary && (
         <>
           <section className="probe-grid-2">
             <BinFalloutChart
@@ -538,6 +559,19 @@ export function SortBinAnalysisDashboard() {
             />
           </section>
         </>
+      )}
+
+      {view === 'idvp' && (
+        <IdvpPanel
+          filters={{
+            dateFrom: applied.dateFrom,
+            dateTo: applied.dateTo,
+            lotids: applied.lotids,
+            prgnm: applied.prgnm,
+            prdct: applied.prdct,
+            flows: applied.flows,
+          }}
+        />
       )}
     </div>
   )

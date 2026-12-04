@@ -121,6 +121,7 @@ function emptyWafer(id: string, row: Record<string, string>): ProbeWaferSummary 
     id,
     lotid: row.lotid,
     wafscribe: row.wafscribe,
+    wafid: row.wafid || '',
     prdct: row.prdct,
     prgnm: row.prgnm,
     lcode: row.lcode,
@@ -202,14 +203,14 @@ function parseCsvIntoState(csvPath: string) {
       transformHeader: (h: string) => String(h || '').trim(),
       step: (results) => {
         const row = results.data as Record<string, string>
-        if (!row?.lotid || !row?.wafscribe) return
+        if (!row?.lotid || !(row?.wafscribe || row?.wafid)) return
         // Probe/sort lots are often L*; only drop EN/CR (M* rule is class-only)
         if (isExcludedSuffixLot(row.lotid)) return
 
         rowCount += 1
         // One physical scribe can appear at SDS / SDT / SDE — keep flows separate
         // so SDS GDPW = SDS pass ÷ SDS wafers (not mixed with later flows).
-        const id = `${row.lotid}|${row.wafscribe}|${row.lcode || ''}`
+        const id = `${row.lotid}|${row.wafscribe || row.wafid}|${row.lcode || ''}`
         let wafer = waferById.get(id)
         if (!wafer) {
           wafer = emptyWafer(id, row)
@@ -252,7 +253,7 @@ function parseCsvIntoState(csvPath: string) {
         prdcts.add(row.prdct)
         prgnms.add(row.prgnm)
         lcodes.add(row.lcode)
-        wafscribes.add(row.wafscribe)
+        if (row.wafscribe) wafscribes.add(row.wafscribe)
 
         diesByWafer.get(id)!.push({
           x,

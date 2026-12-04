@@ -15,12 +15,13 @@ export type CompletedAvgGdpw = {
 
 /**
  * Avg GDPW on the wafers that finished SDS, SDT and SDE in the same filter.
- * Wafers are matched across flows by lotid + wafscribe.
+ * Wafers are matched across flows by wafid (falls back to lotid + wafscribe
+ * for exports without a wafid column).
  */
 export function computeCompletedAvgGdpw(wafers: ProbeWaferSummary[]): CompletedAvgGdpw {
   const byPhysical = new Map<string, Partial<Record<string, ProbeWaferSummary>>>()
   for (const w of wafers) {
-    const key = `${w.lotid}|${w.wafscribe}`
+    const key = w.wafid ? `wafid|${w.wafid}` : `${w.lotid}|${w.wafscribe}`
     let group = byPhysical.get(key)
     if (!group) {
       group = {}

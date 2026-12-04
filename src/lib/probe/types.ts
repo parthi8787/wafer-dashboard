@@ -10,6 +10,8 @@ export interface ProbeWaferSummary {
   id: string
   lotid: string
   wafscribe: string
+  /** Physical wafer id shared by SDS / SDT / SDE rows (new exports). */
+  wafid: string
   prdct: string
   prgnm: string
   lcode: string

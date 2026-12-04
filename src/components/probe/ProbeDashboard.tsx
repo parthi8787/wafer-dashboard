@@ -7,7 +7,6 @@ import {
   ProbeFlowSection,
   type FlowSummary,
 } from '@/components/probe/ProbeFlowSection'
-import { avgGdpwFromFlows } from '@/lib/probe/gdpw'
 import { SDE_LCODE, SDS_LCODE, SDT_LCODE } from '@/lib/probe/lcode'
 
 const DEFAULT_PATH = 'data/probe/wafer-data.csv'
@@ -84,6 +83,17 @@ const EMPTY_FILTERS: FilterState = {
 
 type FlowMap = Record<string, FlowSummary | null>
 
+type AvgGdpwInfo = {
+  physicalWafers: number
+  sdsWafers: number
+  completedWafers: number
+  incompleteWafers: number
+  sdsGdpw: number | null
+  sdtYieldPct: number | null
+  sdeYieldPct: number | null
+  avgGdpw: number | null
+}
+
 export function ProbeDashboard() {
   const [config, setConfig] = useState<Config | null>(null)
   const [filterMeta, setFilterMeta] = useState<FilterMeta>({
@@ -92,6 +102,7 @@ export function ProbeDashboard() {
     prgnms: [],
   })
   const [flows, setFlows] = useState<FlowMap>({})
+  const [avgInfo, setAvgInfo] = useState<AvgGdpwInfo | null>(null)
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS)
   const [periodView, setPeriodView] = useState<'monthly' | 'weekly'>('monthly')
   const [loading, setLoading] = useState(true)
@@ -110,16 +121,19 @@ export function ProbeDashboard() {
       if (nextFilters.prdct) base.set('prdct', nextFilters.prdct)
       if (nextFilters.prgnm) base.set('prgnm', nextFilters.prgnm)
 
-      const results = await Promise.all(
-        FLOWS.map(async (flow) => {
-          const qs = new URLSearchParams(base)
-          qs.set('lcode', flow.code)
-          const data = await request<FlowSummary & { filters?: FilterMeta }>(
-            `/api/probe/summary?${qs}`,
-          )
-          return { code: flow.code, data }
-        }),
-      )
+      const [results, avg] = await Promise.all([
+        Promise.all(
+          FLOWS.map(async (flow) => {
+            const qs = new URLSearchParams(base)
+            qs.set('lcode', flow.code)
+            const data = await request<FlowSummary & { filters?: FilterMeta }>(
+              `/api/probe/summary?${qs}`,
+            )
+            return { code: flow.code, data }
+          }),
+        ),
+        request<AvgGdpwInfo>(`/api/probe/avg-gdpw?${base}`),
+      ])
 
       const next: FlowMap = {}
       for (const r of results) {
@@ -137,6 +151,7 @@ export function ProbeDashboard() {
         })
       }
       setFlows(next)
+      setAvgInfo(avg)
       setApplied(nextFilters)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -175,16 +190,8 @@ export function ProbeDashboard() {
     return () => clearTimeout(t)
   }, [filters, loadSummaries])
 
-  const sds = flows[SDS_LCODE]
-  const sdt = flows[SDT_LCODE]
-  const sde = flows[SDE_LCODE]
-  const hasSds = Boolean(sds?.kpis.wafers)
-  const hasSdt = Boolean(sdt?.kpis.wafers)
-  const hasSde = Boolean(sde?.kpis.wafers)
-  const avgGdpw =
-    hasSds && hasSdt && hasSde
-      ? avgGdpwFromFlows(sds?.kpis.gdpw, sdt?.kpis.yieldPct, sde?.kpis.yieldPct)
-      : null
+  const hasCompleted = Boolean(avgInfo?.completedWafers)
+  const avgGdpw = avgInfo?.avgGdpw ?? null
 
   return (
     <div className="app-shell">
@@ -195,7 +202,7 @@ export function ProbeDashboard() {
           </div>
           <p className="brand-sub">
             Probe / sort · SDS GDPW = pass ÷ wafers · SDT/SDE = yield % · Avg GDPW =
-            SDS×SDT×SDE · Avg TT on good bin only
+            SDS×SDT×SDE on completed wafers · Avg TT on good bin only
             {config?.loaded
               ? ` · ${fmt(config.rowCount)} rows from wafer-data.csv`
               : ''}
@@ -208,33 +215,37 @@ export function ProbeDashboard() {
         <div className="avg-gdpw-banner-hero">
           <div className="kpi-label">Avg GDPW</div>
           <div className="avg-gdpw-banner-value">
-            {loading && !hasSds ? '…' : avgGdpw == null ? '—' : fmt(avgGdpw, 0)}
+            {loading && !avgInfo ? '…' : avgGdpw == null ? '—' : fmt(avgGdpw, 0)}
           </div>
           <p className="avg-gdpw-banner-formula">
-            Accumulation of SDS, SDT, SDE.
+            Completed wafers only (SDS, SDT and SDE all present).
           </p>
         </div>
         <div className="avg-gdpw-banner-parts">
           <div className="panel panel-pad probe-kpi">
             <div className="kpi-label">SDS GDPW</div>
-            <div className="kpi-value">{hasSds ? fmt(sds?.kpis.gdpw, 0) : '—'}</div>
+            <div className="kpi-value">
+              {hasCompleted ? fmt(avgInfo?.sdsGdpw, 0) : '—'}
+            </div>
           </div>
           <div className="panel panel-pad probe-kpi">
             <div className="kpi-label">SDT yield</div>
             <div className="kpi-value">
-              {hasSdt ? `${fmt(sdt?.kpis.yieldPct, 1)}%` : '—'}
+              {hasCompleted ? `${fmt(avgInfo?.sdtYieldPct, 1)}%` : '—'}
             </div>
           </div>
           <div className="panel panel-pad probe-kpi">
             <div className="kpi-label">SDE yield</div>
             <div className="kpi-value">
-              {hasSde ? `${fmt(sde?.kpis.yieldPct, 1)}%` : '—'}
+              {hasCompleted ? `${fmt(avgInfo?.sdeYieldPct, 1)}%` : '—'}
             </div>
           </div>
         </div>
-        {!hasSde && !loading && (
+        {avgInfo && !loading && (
           <p className="avg-gdpw-banner-note">
-            Needs SDS + SDT + SDE wafers in the current filters to compute Avg GDPW.
+            Completed wafers: {fmt(avgInfo.completedWafers)} of {fmt(avgInfo.physicalWafers)} in
+            the filter. {fmt(avgInfo.incompleteWafers)} wafers still missing SDS, SDT or SDE
+            are not included.
           </p>
         )}
       </section>
